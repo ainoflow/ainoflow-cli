@@ -72,7 +72,20 @@ test('a fresh project gets the config, run.mjs, the card and settings for both t
     for (const file of ['.mcp.json', '.codex/config.toml', '.claude/settings.json', '.ainoflow/config.json']) assert.doesNotMatch(w.read(file), /akv1|example-secret/);
     assert.match(result.stdout, /groups: chat \(every session\), all the key allows/);
     assert.match(result.stdout, /to do: the private-name list/);
+    assert.doesNotMatch(result.stdout, /commit \.ainoflow/, 'outside Git the file is in force as written');
     assert.equal(w.seen[0].headers['x-agent'], 'agent-1');
+  } finally { w.done(); }
+});
+
+test('in a Git repository setup says that nothing changes until .ainoflow/ is committed', async () => {
+  const w = await world();
+  try {
+    for (const args of [['init', '-q'], ['remote', 'add', 'origin', 'https://example.com/team/demo.git']]) {
+      assert.equal(spawnSync('git', args, { cwd: w.at() }).status, 0);
+    }
+    const result = await w.run([]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /next: commit \.ainoflow\/ and the files above; until \.ainoflow\/config\.json is committed only commands that change nothing run/);
   } finally { w.done(); }
 });
 

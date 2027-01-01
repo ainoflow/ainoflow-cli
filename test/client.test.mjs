@@ -36,7 +36,7 @@ test('the key comes from the account file, and from AINOFLOW_API_KEY only in CI'
 test('a call sends the key, the agent and the project, a query and a JSON body', async () => {
   const s = await server((req, res) => res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}'));
   try {
-    const result = await call({ ...ctx, project: 'p-1' }, 'POST', '/api/v1/things', { query: { a: 'x y', list: ['1', '2'], skip: undefined }, body: { text: 'hi' } });
+    const result = await call({ ...ctx, project: 'p-1', mayChange: true }, 'POST', '/api/v1/things', { query: { a: 'x y', list: ['1', '2'], skip: undefined }, body: { text: 'hi' } });
     assert.deepEqual(result.json, { ok: true });
     const [sent] = s.seen;
     assert.equal(sent.url, '/api/v1/things?a=x+y&list=1&list=2');
@@ -45,6 +45,20 @@ test('a call sends the key, the agent and the project, a query and a JSON body',
     assert.equal(sent.headers['x-project-id'], 'p-1');
     assert.equal(sent.headers['content-type'], 'application/json');
     assert.equal(sent.body, '{"text":"hi"}');
+  } finally { s.close(); }
+});
+
+test('without a configuration in force only GET goes out: every other method stops with exit 4 and sends nothing', async () => {
+  const s = await server((req, res) => res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}'));
+  try {
+    for (const method of ['POST', 'put', 'PATCH', 'DELETE']) {
+      for (const context of [ctx, { ...ctx, mayChange: false }, { ...ctx, mayChange: 'yes' }]) {
+        await assert.rejects(call(context, method, '/api/v1/things'), (error) => error instanceof Stop && error.code === 4 && /ainoflow setup/.test(error.message));
+      }
+    }
+    assert.equal(s.seen.length, 0);
+    assert.deepEqual((await call(ctx, 'GET', '/api/v1/things')).json, { ok: true });
+    assert.equal(s.seen.length, 1);
   } finally { s.close(); }
 });
 

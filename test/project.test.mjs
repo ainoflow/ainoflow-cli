@@ -175,3 +175,24 @@ test('a submodule cannot bring a label of its own, not even a committed one', ()
     assert.equal(findProject(inner).label, 'gamma', 'in its own checkout the library is its own project');
   } finally { s.done(); }
 });
+
+test('a configuration is in force once committed in Git, and once it is a JSON object outside Git', () => {
+  const s = scratch();
+  try {
+    const repo = repository(s.at('repo'), 'https://example.com/team/demo.git');
+    assert.equal(findProject(repo).configured, false, 'no file');
+    config(repo, { version: 2, label: 'demo' });
+    assert.equal(findProject(repo).configured, false, 'written, not committed');
+    assert.equal(findProject(repo).inForce, null);
+    git(repo, 'add', '.ainoflow/config.json');
+    git(repo, 'commit', '-qm', 'config');
+    const committed = findProject(join(repo, '.ainoflow'));
+    assert.equal(committed.configured, true);
+    assert.equal(committed.inForce.label, 'demo');
+    const outside = s.at('plain');
+    config(outside, { version: 2, label: 'demo' });
+    assert.equal(findProject(outside).configured, true);
+    writeFileSync(join(outside, '.ainoflow', 'config.json'), '[1]');
+    assert.equal(findProject(outside).configured, false, 'no object, no configuration');
+  } finally { s.done(); }
+});

@@ -18,3 +18,8 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   read, and a label given to a command must be one of the project's.
 - `ainoflow <command> --help` and `ainoflow help <command>` print the usage of every command, `setup`, `watch` and
   `outgoing` included.
+- Until `.ainoflow/config.json` is committed (outside Git: until it exists), only commands that change nothing run;
+  sending, writing, deleting, making a link, `read`, `ack` and `headers` exit 4 with "Run `ainoflow setup` first".
+  In Git the committed connections are in force, not an edit of the file. `status` says `configured`, and `setup`
+  says to commit `.ainoflow/`.
+- `api` refuses the routes of the agent's queue: it moves only through `read` and `ack`.

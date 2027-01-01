@@ -203,6 +203,12 @@ variable, an argument, a file in the working tree, a message from an agent - cho
 Critical finding. The boundary against a session that means to read another key file is the key's level and a
 separate operating-system account, not this command.
 
+**Nothing changes before a committed choice.** Until `.ainoflow/config.json` is committed (outside Git: until it
+exists) the project has no connection: the REST client (`lib/client.mjs`) sends nothing but GET, and `read`, `ack`,
+`files link` and `headers` stop too, with exit 4. In Git the connections in force are the committed ones, never an
+edit of the working tree. A command that changes something without going through a session context with
+`mayChange` is a Critical finding (contract section 5.6).
+
 **The key never leaves its file.** No output, note, error, log, commit or test name holds a key, a link secret or
 the address of `origin` (it may carry a credential). Links are written only to private files. Outside CI the
 environment is never read for the key.

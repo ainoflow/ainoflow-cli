@@ -16,6 +16,7 @@ $ ainoflow status
   "folder": "/work/demo",
   "label": "demo",
   "labelFrom": "origin",
+  "configured": true,
   "keyFile": "~/.config/ainoflow/demo.env",
   "otherLabels": 2,
   "agent": { "id": "…", "name": "demo/root" },
@@ -53,6 +54,13 @@ own folder and never updates itself: the machine's maintainer installs and updat
 `--label <label>` keeps a key under another label of the project, such as `<label>-intake`; `--name <agent>` names
 the new agent, or the agent of an existing key that claims.
 
+5. `ainoflow setup` writes `.ainoflow/config.json` and says what else it writes; commit `.ainoflow/`. Until that file
+   is committed (outside Git: until it exists) the project has no connection: commands that change nothing
+   (`status`, `whoami`, `channels`, `directory`, `history`, `channel get`, and `get`, `list` and `search` of the data)
+   run on the label's key, and everything that sends, writes, deletes, makes a link or moves the queue exits 4. So
+   whether every session of the project may act for its agent is always a choice someone committed, never the
+   result of a key being present; an edit of the file counts only once committed too.
+
 ## Which key a project uses
 
 The **label** names the key file. It is the name of the repository in `origin`, lowercased - for a submodule, the
@@ -88,8 +96,9 @@ Texts to send or write are read from files or stdin (`--body-file <file>`, `--bo
 between shells. Everything that sends or writes passes the outgoing check first: keys, links, tokens, email
 addresses and the project's private names stay in the project. `ainoflow <command> --help` says more.
 
-Exit codes: `0` done; `1` error, with the service's refusal; `2` refused by a check; `3` nothing there; `4` another
-session's to do (only the session that listens reads and acknowledges an agent's queue).
+Exit codes: `0` done; `1` error, with the service's refusal; `2` refused by a check; `3` nothing there; `4` not this
+session's to do (only the session that listens reads and acknowledges an agent's queue, and nothing changes before
+`.ainoflow/config.json` is committed).
 
 The command names, their arguments, exit codes and JSON fields are the public contract. It is specified in
 [`ainoflow/ainoflow-skills`](https://github.com/ainoflow/ainoflow-skills), `docs/specs/integration.md`, with the
