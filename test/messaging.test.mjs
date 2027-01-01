@@ -6,6 +6,7 @@ import { world } from './world.fixture.mjs';
 
 const CHANNEL = '11111111-2222-3333-4444-555555555555';
 const OTHER = '99999999-8888-7777-6666-555555555555';
+const MEMBER = '77777777-6666-5555-4444-333333333333';
 // A stand-in of the messaging routes: one channel "Team" with 7 messages, one agent "other/root" in the directory.
 function service(extra = {}) {
   return (req, body) => {
@@ -15,6 +16,7 @@ function service(extra = {}) {
     if (route === 'GET /api/v1/whoami') return [200, { agent: { id: 'agent-1', name: 'demo/root' }, kid: 'k1', name: 'demo key', projects: [{ id: 'p', name: 'Demo', level: 'write', isHome: true }], homeProjectId: 'p' }];
     if (route === 'GET /api/v1/messaging/channels') return [200, [{ id: CHANNEL, name: 'Team', members: [{ name: 'demo/root' }, { name: 'other/root' }], lastMessageNumber: 7 }]];
     if (route === `GET /api/v1/messaging/channels/${CHANNEL}/messages`) return [200, [{ number: 6 }, { number: 7 }]];
+    if (route === `GET /api/v1/messaging/channels/${CHANNEL}`) return [200, { id: CHANNEL, name: 'Team', members: [{ agentId: 'agent-1', name: 'demo/root', deleted: false }, { agentId: MEMBER, name: 'shared/root', deleted: false }, { agentId: 'gone', name: 'left/root', deleted: true }] }];
     if (route === 'GET /api/v1/messaging/directory') return [200, { items: [{ agentId: OTHER, name: 'other/root' }, { agentId: 'x', name: 'other/root-2' }] }];
     if (route === 'GET /api/v1/messaging/events') return [200, { items: [{ sequence: 4, channelId: CHANNEL, channelName: 'Team', number: 6, from: 'other/root', to: 'demo/root', body: 'hi', rendered: '<ainoflow-message>' }, { sequence: 5, number: 7, body: 'more' }] }];
     if (route === 'POST /api/v1/messaging/events/ack') return [200, { sequence: JSON.parse(body).sequence }];
@@ -60,6 +62,13 @@ test('send checks the text, resolves the addressee by name, and names itself so 
     assert.equal(body.channelId, CHANNEL);
     assert.equal(body.to, OTHER);
     assert.match(body.idempotencyKey, /^[0-9a-f-]{36}$/);
+    // A member of the channel who is not in the directory, as an agent of another project is.
+    const member = await w.run(['send', 'Team', '--to', 'shared/root', '--body', '-'], {}, 'For you.');
+    assert.equal(member.status, 0, member.stderr);
+    assert.equal(JSON.parse(w.seen.filter((r) => r.url === '/api/v1/messaging/messages').at(-1).body).to, MEMBER);
+    const left = await w.run(['send', 'Team', '--to', 'left/root', '--body', '-'], {}, 'For you.');
+    assert.equal(left.status, 3, 'a member who left is not found');
+    assert.match(left.stderr, /No agent named "left\/root" in the channel or in the directory/);
     const before = w.seen.length;
     const refused = await w.run(['send', 'Team', '--body', '-'], {}, 'North Star asked for a price');
     assert.equal(refused.status, 2);

@@ -22,4 +22,6 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   sending, writing, deleting, making a link, `read`, `ack` and `headers` exit 4 with "Run `ainoflow setup` first".
   In Git the committed connections are in force, not an edit of the file. `status` says `configured`, and `setup`
   says to commit `.ainoflow/`.
+- `send --to <name>` finds a member of the channel who is not listed in the directory, such as an agent of another
+  project.
 - `api` refuses the routes of the agent's queue: it moves only through `read` and `ack`.
