@@ -49,13 +49,12 @@ Only the owner releases. A release is a GitHub Release on `main`; `.github/workf
    or `next` for a release candidate). A third points `next` at a final release unless `next` holds a candidate of
    a newer version.
 
-Publishing uses npm trusted publishing (GitHub Actions OIDC): no npm token exists. It depends on the trusted
-publisher configured for `@ainoflow/cli` on npmjs.com: organization `ainoflow`, repository `ainoflow-cli`, workflow
-file `release.yml`, environment `npm`, and **Allow npm dist-tag** for the `next` job. The environment `npm` must exist
-in the repository's settings before the first release, with deployments limited to tags `v*` and the owner as
-required reviewer: npm checks the environment, not the event or the branch, so it is what keeps a branch's edited
-copy of the workflow from publishing. npm accepts that configuration
-only for a package that exists, so the first version is published once by the owner from the owner's own npm
-account; a new configuration must publish within 2 days or it expires. Renaming the workflow file breaks publishing
-until the configuration names the new file. `test/workflows.test.mjs` fails when a job that can authenticate to npm
-could run on a pull request or runs anything of the project.
+Publishing uses npm trusted publishing (GitHub Actions OIDC): no npm token exists. It depends on the trusted publisher
+configured for `@ainoflow/cli` on npmjs.com: organization `ainoflow`, repository `ainoflow-cli`, workflow file
+`release.yml`, environment `npm`, and **Allow npm dist-tag** for the `next` job. The environment `npm` in the
+repository's settings allows deployments from tags `v*` only, which only the owner creates: npm checks the
+environment, not the event or the branch, so it is what keeps a branch's edited copy of the workflow from publishing.
+npm accepts that configuration only for a package that exists, so the first version is published once by the owner
+from the owner's own npm account; a new configuration must publish within 2 days or it expires. Renaming the workflow
+file breaks publishing until the configuration names the new file. `test/workflows.test.mjs` fails when a job that can
+authenticate to npm could run on a pull request or runs anything of the project.

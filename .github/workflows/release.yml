@@ -25,8 +25,9 @@ name: release
 #
 # The environment is what binds publishing to a release: npm checks only the repository, the file name and the
 # environment, not the event or the branch, so without it a branch whose copy of this file publishes on a push could
-# publish. The environment `npm` must exist before the first release, with deployments limited to tags `v*` and
-# the owner as required reviewer; GitHub would otherwise make it on first use, with no protection.
+# publish. The environment `npm` allows deployments from tags `v*` only, and only the owner creates those tags, so
+# a job on any branch or pull request cannot enter it. It needs no reviewer of its own: publishing the release is
+# the owner's approval.
 
 on:
   release:
