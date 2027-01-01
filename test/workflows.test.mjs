@@ -56,7 +56,11 @@ test('only the jobs that write to npm can authenticate to it, and neither runs o
   for (const [name, job] of Object.entries(releaseJobs)) assert.ok(section(job.body, 'permissions', 4) !== null, `${name} sets its own permissions`);
   const canPublish = Object.entries(releaseJobs).filter(([, job]) => job.permissions['id-token'] !== undefined).map(([name]) => name);
   assert.deepEqual(canPublish.sort(), ['next', 'npm']);
-  for (const name of canPublish) assert.match(releaseJobs[name].if, /^github\.event_name == 'release'( && [^|]+)?$/, `${name} runs only on a release`);
+  for (const name of canPublish) {
+    assert.match(releaseJobs[name].if, /^github\.event_name == 'release'( && [^|]+)?$/, `${name} runs only on a release`);
+    assert.equal(entries(releaseJobs[name].body, 4).environment, 'npm', `${name} runs in the protected environment npm trusted publishing names`);
+  }
+  assert.match(releaseJobs.package.body, /ref: \$\{\{ github\.event\.release\.tag_name && format\('refs\/tags\/\{0\}'/, 'the tag is checked out by its full name');
   assert.doesNotMatch(releaseJobs.package.body, /registry-url|id-token/, 'the job that runs the project cannot reach npm as the package');
 });
 

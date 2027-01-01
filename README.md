@@ -57,13 +57,18 @@ the new agent, or the agent of an existing key that claims.
 The **label** names the key file. It is the name of the repository in `origin`, lowercased - for a submodule, the
 outermost repository's - so every checkout, worktree and subfolder of a project finds the same key, with no
 settings file. `.ainoflow/config.json` sets `"label"` only for an exception: no `origin`, two repositories of one
-name, a key for part of a project. In a Git repository that exception counts only once it is committed, so a
-session cannot point the command at another project's key by editing a file. Without `origin` and without a label
-the command stops and says so; it never guesses.
+name, a key for part of a project. In a Git repository that exception counts only once it is committed, and inside
+a submodule only the outer repository's file counts, so an edited or vendored file does not switch the key. Where Git
+cannot read the repository, or there is neither `origin` nor a label, the command stops and says so; it never
+guesses.
 
 A label given to a command must be one of the project's. `status` reads only the project's own key file: of the
 account's other key files it says how many there are, never which. In CI (where `CI` is set) a missing key file is
 replaced by the secret `AINOFLOW_API_KEY`; anywhere else the environment is never read for a key.
+
+This guards against mistakes, not against a session of the same account that sets out to read another key file: the
+boundary between projects is each key's level in Ainoflow and, for an agent that reads untrusted content, an
+operating-system account of its own.
 
 ## Commands
 

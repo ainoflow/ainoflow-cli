@@ -19,9 +19,14 @@ name: release
 #
 # npm is reached through trusted publishing (GitHub Actions OIDC): no npm token is stored or passed. It needs the
 # trusted publisher configured for the package on npmjs.com - organization ainoflow, repository ainoflow-cli,
-# workflow file release.yml, no environment, and "Allow npm dist-tag" for the `next` job. npm accepts that
+# workflow file release.yml, environment npm, and "Allow npm dist-tag" for the `next` job. npm accepts that
 # configuration only for a package that exists, so the very first version is published once by the owner.
 # Renaming this file breaks publishing until the configuration names the new file.
+#
+# The environment is what binds publishing to a release: npm checks only the repository, the file name and the
+# environment, not the event or the branch, so without it a branch whose copy of this file publishes on a push could
+# publish. The environment `npm` must exist before the first release, with deployments limited to tags `v*` and
+# the owner as required reviewer; GitHub would otherwise make it on first use, with no protection.
 
 on:
   release:
@@ -57,7 +62,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.release.tag_name || github.sha }}
+          # The full name of the tag, so a branch of the same name cannot stand in for it.
+          ref: ${{ github.event.release.tag_name && format('refs/tags/{0}', github.event.release.tag_name) || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -144,6 +150,7 @@ jobs:
     needs: package
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: read
       id-token: write # npm trusted publishing (OIDC) and provenance
@@ -183,6 +190,7 @@ jobs:
     needs: [package, npm]
     if: github.event_name == 'release' && needs.package.outputs.channel == 'latest'
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: read
       id-token: write # npm trusted publishing (OIDC) for npm dist-tag

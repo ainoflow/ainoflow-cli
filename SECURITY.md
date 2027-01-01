@@ -42,4 +42,7 @@ reach:
   that can authenticate to npm.
 
 Out of scope: vulnerabilities of the Ainoflow service itself (report them to Ainoflow), of the agent clients that
-run the command, and attacks that need an account or machine that is already compromised.
+run the command, and attacks that need an account or machine that is already compromised. A session that reads
+another key file of its own account directly, or changes the repository's origin on purpose, is also out of scope:
+between projects of one account the boundary is each key's level in Ainoflow and a separate operating-system
+account, not the command.
