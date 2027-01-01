@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { agentOf, projectDir, readKeyFile, writeKeyFile } from '../lib/keyfile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const temp = () => mkdtempSync(join(tmpdir(), 'ainoflow-keyfile-'));
+// The real path, as the command reports it (on Windows a temporary folder may have a short name such as RUNNER~1).
+const temp = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'ainoflow-keyfile-')));
 
 test('a key file round-trips, is private, and reads with either line ending', () => {
   const dir = temp();

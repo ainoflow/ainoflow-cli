@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -321,8 +321,13 @@ test('an older outgoing check is brought up to date instead of kept', async () =
   } finally { w.done(); }
 });
 
-// The hook command as Claude Code runs it, through a shell, from a subfolder of the project.
-const bash = spawnSync('bash', ['-c', 'exit 0']).status === 0;
+// The hook command as Claude Code runs it, through a shell, from a subfolder of the project. bash is named by its
+// full path, because the hook runs with a PATH of only Node's folder and bash's, where no installed command lies; on
+// Windows that is the bash of Git, not the launcher of WSL in System32.
+const bash = (process.env.PATH ?? process.env.Path ?? '').split(delimiter).filter(Boolean)
+  .filter((dir) => process.platform !== 'win32' || !/\\(System32|WindowsApps)(\\|$)/i.test(dir))
+  .map((dir) => join(dir, process.platform === 'win32' ? 'bash.exe' : 'bash'))
+  .find((candidate) => existsSync(candidate) && spawnSync(candidate, ['-c', 'exit 0']).status === 0);
 test('the hook blocks a private name from a subfolder, and blocks everything when the check cannot run', { skip: !bash && 'no bash' }, async () => {
   const w = await world();
   try {
@@ -332,7 +337,7 @@ test('the hook blocks a private name from a subfolder, and blocks everything whe
     const command = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0].hooks[0].command;
     const call = (body) => JSON.stringify({ tool_name: 'mcp__ainoflow-messaging__messaging_send', tool_input: { body } });
     let cli = join(w.copy, 'cli.mjs');
-    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync('bash', ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '', AINOFLOW_CLI: cli, PATH: dirname(process.execPath) } });
+    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync(bash, ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_PROJECT_DIR: '', AINOFLOW_CLI: cli, PATH: [dirname(process.execPath), dirname(bash)].join(delimiter) } });
     const denied = hook(call('North Star Bakery wants a quote'));
     assert.equal(denied.status, 0, denied.stderr);
     assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
