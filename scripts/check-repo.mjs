@@ -32,8 +32,12 @@ for (const [name, path] of Object.entries(manifest.bin ?? {})) {
 // The command's code: Node's own modules and its own files only, and a test for every module and script.
 const code = files.filter((path) => /^(bin|lib)\/.+\.mjs$/.test(path));
 for (const path of code) {
-  for (const [, specifier] of read(path).matchAll(/(?:^|\s)(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/gm)) {
-    if (specifier && !specifier.startsWith('node:') && !specifier.startsWith('./') && !specifier.startsWith('../')) problems.push(`${path} imports "${specifier}": only node: modules and the command's own files`);
+  // `import x from 'y'`, `export ... from 'y'`, a bare `import 'y'` and `import('y')`; an import of a computed name
+  // cannot be read here, and the command's own dispatch is the only one.
+  const imports = /(?:^|[\s;])(?:import|export)\s[^'"()]*?from\s*['"]([^'"]+)['"]|(?:^|[\s;])import\s*['"]([^'"]+)['"]|\bimport\(\s*['"`]([^'"`]+)['"`]|\brequire\(\s*['"`]([^'"`]+)['"`]/gm;
+  for (const match of read(path).matchAll(imports)) {
+    const specifier = match.slice(1).find(Boolean);
+    if (!specifier.startsWith('node:') && !specifier.startsWith('./') && !specifier.startsWith('../')) problems.push(`${path} imports "${specifier}": only node: modules and the command's own files`);
   }
 }
 const untested = ['scripts/test.mjs', 'scripts/check-repo.mjs', 'scripts/pack-smoke.mjs', 'bin/ainoflow.mjs'];
