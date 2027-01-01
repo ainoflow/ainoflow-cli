@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { findProject, labelOfUrl } from '../lib/project.mjs';
+import { isAbsolute } from 'node:path';
+import { findProject, gitPath, labelOfUrl } from '../lib/project.mjs';
 
 // Real repositories in a temporary folder; commits need a name, and a local submodule needs the file protocol.
 const git = (cwd, ...args) => {
@@ -116,6 +117,61 @@ test('outside Git the config is all there is, and a broken config is reported, n
     writeFileSync(s.at('broken', '.ainoflow', 'config.json'), '{ not json');
     const broken = findProject(s.at('broken'));
     assert.equal(broken.label, null);
-    assert.match(broken.notes.join('\n'), /not a JSON object/);
+    assert.match(broken.notes.join('\n'), /not a readable JSON object/);
+    mkdirSync(s.at('folder-config', '.ainoflow', 'config.json'), { recursive: true });
+    assert.match(findProject(s.at('folder-config')).notes.join('\n'), /not a readable JSON object/, 'a folder in place of the file is a note, not a crash');
+  } finally { s.done(); }
+});
+
+test('where Git cannot read the repository the label is not known, and an uncommitted label never counts', () => {
+  const s = scratch();
+  try {
+    const repo = repository(s.at('checkout'), 'https://github.com/acme/alpha.git');
+    config(repo, { version: 2, label: 'beta' });
+    writeFileSync(join(repo, 'notes.txt'), 'x\n');
+    assert.equal(findProject(repo).label, 'alpha');
+    const missing = findProject(join(repo, 'nope'));
+    assert.equal(missing.label, null);
+    assert.match(missing.problem, /does not exist/);
+    assert.match(findProject(join(repo, 'notes.txt')).problem, /is not a folder/);
+    const inside = findProject(join(repo, '.git'));
+    assert.equal(inside.label, null, 'inside .git the working-tree label is not taken');
+    assert.match(inside.problem, /Git cannot read the repository of this folder/);
+    assert.equal(findProject(join(repo, '.git', 'refs')).label, null);
+  } finally { s.done(); }
+});
+
+test('GIT_* variables of the environment cannot point git at another repository or origin', () => {
+  const s = scratch();
+  const saved = { ...process.env };
+  try {
+    const repo = repository(s.at('checkout'), 'https://github.com/acme/alpha.git');
+    mkdirSync(join(repo, 'src'));
+    Object.assign(process.env, { GIT_DIR: s.at('none'), GIT_CEILING_DIRECTORIES: repo,
+      GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.url', GIT_CONFIG_VALUE_0: 'https://github.com/acme/beta.git' });
+    const found = findProject(join(repo, 'src'));
+    assert.equal(found.label, 'alpha');
+    assert.equal(found.labelFrom, 'origin');
+    assert.ok(isAbsolute(gitPath()), 'git is run by its full path, never from the working folder');
+  } finally {
+    for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
+    s.done();
+  }
+});
+
+test('a submodule cannot bring a label of its own, not even a committed one', () => {
+  const s = scratch();
+  try {
+    const inner = repository(s.at('inner'), 'https://github.com/acme/library.git');
+    config(inner, { version: 2, label: 'gamma' });
+    git(inner, 'add', '.');
+    git(inner, 'commit', '-qm', 'a label of its own');
+    const outer = repository(s.at('outer'), 'git@github.com:acme/product.git');
+    git(outer, 'submodule', 'add', '-q', inner, 'vendor/library');
+    const found = findProject(join(outer, 'vendor', 'library'));
+    assert.equal(found.label, 'product');
+    assert.deepEqual([...found.labels], ['product']);
+    assert.equal(findProject(inner).label, 'gamma', 'in its own checkout the library is its own project');
   } finally { s.done(); }
 });

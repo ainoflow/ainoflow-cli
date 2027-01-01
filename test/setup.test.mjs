@@ -188,6 +188,9 @@ test('the inbox connects only on a key of its own that reaches none of the proje
   const w = await world({ groups: PACK });
   try {
     assert.match((await w.run(['demo', '--inbox', 'demo'])).stderr, /a key of its own under another label/);
+    const foreign = await w.run(['demo', '--inbox', 'other']);
+    assert.equal(foreign.status, 2, 'the key of another project is never read as the inbox');
+    assert.match(foreign.stderr, /--inbox names "other", which is no label of this project/);
     const missing = await w.run(['demo', '--inbox', 'demo-inbox']);
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /no key for the inbox label "demo-inbox"/);
@@ -229,8 +232,8 @@ test('invalid JSON, another label or a server that holds a key stop or warn with
     assert.match(warned.stdout, /warning: .mcp.json server "m" holds a key itself/);
     assert.equal(JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0].matcher, 'mcp__m__messaging_(send|create_channel)');
     const other = await w.run(['other']);
-    assert.equal(other.status, 1);
-    assert.match(other.stderr, /names the label "demo"/);
+    assert.equal(other.status, 2, 'the key of another label is never read');
+    assert.match(other.stderr, /"other" is no label of this project \("demo"\)/);
     assert.equal(existsSync(w.at('.ainoflow', 'card.md')), true);
   } finally { w.done(); }
 });
