@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { key, world } from './world.fixture.mjs';
@@ -13,6 +13,10 @@ test('a connected project: its label and where it came from, the agent, project 
   try {
     writeFileSync(join(w.keys, 'other.env'), 'AINOFLOW_API_KEY=akv1.example-other-key\nAINOFLOW_AGENT_ID=agent-9\n');
     writeFileSync(join(w.keys, 'third.env'), 'AINOFLOW_API_KEY=akv1.example-third-key\n');
+    // A program's own token linked in from elsewhere is no label of this account.
+    mkdirSync(join(w.dir, 'tokens'));
+    writeFileSync(join(w.dir, 'tokens', 'tool.env'), 'TOOL_TOKEN=example-tool\n');
+    try { symlinkSync(join(w.dir, 'tokens', 'tool.env'), join(w.keys, 'tool.env')); } catch { /* Windows without the right to make links */ }
     const result = await w.run(['status']);
     assert.equal(result.status, 0, result.stderr);
     const status = JSON.parse(result.stdout);

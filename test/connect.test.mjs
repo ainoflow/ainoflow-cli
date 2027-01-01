@@ -32,15 +32,29 @@ test('--check shows what the invitation gives with its secret hidden, claims not
     assert.equal(w.seen[0].headers.authorization, undefined);
     const printed = JSON.parse(result.stdout);
     assert.equal(printed.accepted, false);
-    assert.match(printed.invitation, /at the level write/);
+    assert.equal(printed.summary, 'This is a project link to the project "Demo", at the level write.');
     assert.equal(printed.kind, 'project');
     assert.equal(printed.level, 'write');
     assert.equal(printed.ends, '2027-01-08T20:37:59Z');
     assert.equal(printed.claimsLeft, 1);
-    assert.match(printed.invitation, /alnk_<hidden>/);
+    assert.equal(printed.invitation, undefined, 'the service\'s own claim instructions are not passed on');
+    assert.equal(printed.description, undefined);
+    assert.doesNotMatch(result.stdout, /POST|Claim it/);
     assert.equal(existsSync(file), true);
     assert.equal(existsSync(join(w.keys, 'demo.env')), false);
     clean(result);
+  } finally { w.done(); }
+});
+
+test('--check on an invitation of unknown wording shows its description without the part on claiming it', async () => {
+  const w = await world({ answer: () => [200, `# An Ainoflow link\n\nSomething new the service says.\n\n## Claim it\n\nPOST http://x/api/v1/public/links/${secret}\n`] });
+  try {
+    const result = await w.run(['connect', '--link-file', invitation(w), '--check']);
+    assert.equal(result.status, 0, result.stderr);
+    const printed = JSON.parse(result.stdout);
+    assert.equal(printed.summary, null);
+    assert.equal(printed.description, '# An Ainoflow link\n\nSomething new the service says.');
+    assert.doesNotMatch(result.stdout, /POST|alnk_/);
   } finally { w.done(); }
 });
 
