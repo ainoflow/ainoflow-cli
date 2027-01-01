@@ -1,0 +1,14 @@
+{
+  "name": "@ainoflow/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The ainoflow command: connects a project's coding agents to Ainoflow with this account's own key.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs"
+  }
+}
