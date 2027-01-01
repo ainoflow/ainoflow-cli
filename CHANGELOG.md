@@ -1,3 +1,18 @@
 # Changelog
 
+Every change a user of the command would notice adds a line under `## [Unreleased]`; a release turns it into
+`## [X.Y.Z] - <date>`.
+
 ## [Unreleased]
+
+- The `ainoflow` command as the npm package `@ainoflow/cli`, moved from `ainoflow/ainoflow-skills` (commit
+  a124113): no dependencies, no install scripts, Node.js 20.12 or newer.
+- `ainoflow status`: the project of this folder, its label and where the label came from, whether this account
+  holds its key and, as the service confirms, the agent, project and level. It gives only the number of the
+  account's other labels.
+- `ainoflow connect --link-file <file> [--check] [--label <label>] [--name <agent>]` replaces `claim`: `--check`
+  shows the kind, level, end and claims left of an invitation; without it the invitation is accepted with the
+  label's key when there is one, or as `<label>/root`, the file is deleted and `status` printed.
+- The label is the name of the repository in `origin` (the outermost one for a submodule), so a project needs no
+  `.ainoflow/config.json`. A label in that file counts in Git only once committed, `AINOFLOW_LABEL` is no longer
+  read, and a label given to a command must be one of the project's.
