@@ -30,18 +30,24 @@ test('the session agent wins over the stored one', () => {
   assert.equal(agentOf({ agentId: 'agent-1', agentName: 'demo/root' }, {}), 'agent-1');
 });
 
-test('the project folder is found from a subfolder, and the label comes from its config', () => {
+test('the project folder is found from a subfolder; a label given must be the project\'s, unless a new key file is made', () => {
   const dir = temp();
   try {
     mkdirSync(join(dir, '.ainoflow'));
     mkdirSync(join(dir, 'src', 'deep'), { recursive: true });
-    writeFileSync(join(dir, '.ainoflow', 'config.json'), '{ "label": "demo" }');
+    const connections = [{ name: 'main', sessions: 'all' }, { name: 'chat', label: 'demo-chat', areas: ['messaging'], sessions: 'chat' }];
+    writeFileSync(join(dir, '.ainoflow', 'config.json'), JSON.stringify({ version: 2, label: 'demo', connections }));
     assert.equal(projectDir(join(dir, 'src', 'deep')), dir);
-    const script = `import { projectLabel } from ${JSON.stringify(pathToFileURL(join(here, '..', 'lib', 'keyfile.mjs')).href)}; console.log(projectLabel(process.argv[1]));`;
-    const label = (args, env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', script, ...args], { cwd: join(dir, 'src'), encoding: 'utf8', env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '', ...env } });
+    const script = `import { projectLabel } from ${JSON.stringify(pathToFileURL(join(here, '..', 'lib', 'keyfile.mjs')).href)}; const [given, create] = process.argv.slice(1); console.log(projectLabel(given || undefined, { create: create === 'create' }));`;
+    const label = (args, env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', script, ...args], { cwd: join(dir, 'src'), encoding: 'utf8', env: { ...process.env, AINOFLOW_PROJECT_DIR: '', ...env } });
     assert.equal(label([]).stdout.trim(), 'demo');
-    assert.equal(label(['other']).stdout.trim(), 'other');
-    assert.equal(label([], { AINOFLOW_LABEL: 'demo-chat' }).stdout.trim(), 'demo-chat');
+    assert.equal(label(['demo-chat']).stdout.trim(), 'demo-chat');
+    assert.equal(label([], { AINOFLOW_LABEL: 'other' }).stdout.trim(), 'demo', 'AINOFLOW_LABEL is not read');
+    const other = label(['other']);
+    assert.equal(other.status, 2);
+    assert.match(other.stderr, /"other" is no label of this project \("demo", "demo-chat"\)/);
+    assert.equal(other.stdout, '');
+    assert.equal(label(['other', 'create']).stdout.trim(), 'other');
     const bad = label(['Bad Label']);
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /label/);

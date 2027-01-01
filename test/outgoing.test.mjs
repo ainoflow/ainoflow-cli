@@ -5,12 +5,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { projectFolder } from './world.fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 function setup(names) {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-outgoing-'));
   if (names !== undefined) writeFileSync(join(dir, 'demo.names'), names);
-  const run = (args, input) => spawnSync(process.execPath, [join(here, '..', 'lib', 'outgoing.mjs'), 'demo', ...args], { input, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_LABEL: '' } });
+  const project = projectFolder(dir);
+  const run = (args, input) => spawnSync(process.execPath, [join(here, '..', 'lib', 'outgoing.mjs'), 'demo', ...args], { input, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_PROJECT_DIR: project } });
   const text = (body) => { const file = join(dir, 'text.md'); writeFileSync(file, body); return file; };
   return { dir, run, text, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
@@ -81,7 +83,7 @@ test('--check on a file that is not there says so, without a stack trace', () =>
 test('as a hook, a missing label exits 2, which blocks the call', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-outgoing-'));
   try {
-    const result = spawnSync(process.execPath, [join(here, '..', 'lib', 'outgoing.mjs')], { cwd: dir, input: hook({ body: 'hello' }), encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_LABEL: '', AINOFLOW_PROJECT_DIR: '' } });
+    const result = spawnSync(process.execPath, [join(here, '..', 'lib', 'outgoing.mjs')], { cwd: dir, input: hook({ body: 'hello' }), encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_PROJECT_DIR: '' } });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /label/);
   } finally { rmSync(dir, { recursive: true, force: true }); }

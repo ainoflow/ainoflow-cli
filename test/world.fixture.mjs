@@ -10,6 +10,15 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 export const key = 'akv1.example-secret-key';
 
+// A project folder outside Git, below parent, whose .ainoflow/config.json names the label: for a test of one script,
+// which then runs with AINOFLOW_PROJECT_DIR set to it and never reads the label of the repository it runs in.
+export function projectFolder(parent, label = 'demo') {
+  const dir = join(parent, 'project');
+  mkdirSync(join(dir, '.ainoflow'), { recursive: true });
+  writeFileSync(join(dir, '.ainoflow', 'config.json'), JSON.stringify({ version: 2, label }));
+  return dir;
+}
+
 export async function world({ config = { version: 2, label: 'demo' }, names = '# none\n', answer } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-cli-'));
   const project = join(dir, 'project');
@@ -31,7 +40,7 @@ export async function world({ config = { version: 2, label: 'demo' }, names = '#
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const env = { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_PROJECT_DIR: project,
-    AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_CONNECTION: '', AINOFLOW_SESSION: '', CLAUDE_CODE_SESSION_ID: '', CI: '' };
+    AINOFLOW_AGENT: '', AINOFLOW_CONNECTION: '', AINOFLOW_SESSION: '', CLAUDE_CODE_SESSION_ID: '', CI: '' };
   const run = (args, extra = {}, input) => new Promise((resolve) => {
     const child = spawn(process.execPath, [join(here, '..', 'lib', 'cli.mjs'), ...args], { cwd: project, env: { ...env, ...extra } });
     let stdout = '', stderr = '';
@@ -41,6 +50,6 @@ export async function world({ config = { version: 2, label: 'demo' }, names = '#
     child.stdin.end(input ?? '');
   });
   const file = (name, text) => { const path = join(dir, name); writeFileSync(path, text); return path; };
-  return { dir, project, keys, seen, run, file, done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { dir, project, keys, seen, run, file, base: env.AINOFLOW_API_BASE, done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 

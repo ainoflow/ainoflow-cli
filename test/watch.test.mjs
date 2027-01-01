@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { projectFolder } from './world.fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const key = 'akv1.example-secret-key';
@@ -31,10 +32,11 @@ const message = (sequence, extra = {}) => ({ sequence, from: 'other/root', fromO
 function keys() {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-watch-'));
   writeFileSync(join(dir, 'demo.env'), `AINOFLOW_API_KEY=${key}\nAINOFLOW_AGENT_ID=agent-1\n`);
+  projectFolder(dir);
   return { dir, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 function start(args, env) {
-  const child = spawn(process.execPath, [join(here, '..', 'lib', 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', CLAUDECODE: '', ...env } });
+  const child = spawn(process.execPath, [join(here, '..', 'lib', 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_PROJECT_DIR: env?.AINOFLOW_KEY_DIR ? join(env.AINOFLOW_KEY_DIR, 'project') : '', AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', CLAUDECODE: '', ...env } });
   let stdout = '', stderr = '';
   child.stdout.on('data', (d) => { stdout += d; });
   child.stderr.on('data', (d) => { stderr += d; });

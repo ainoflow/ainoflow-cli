@@ -5,13 +5,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { projectFolder } from './world.fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 function run(text, { args = ['demo'], env = {}, cwd } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-headers-'));
   try {
     if (text !== undefined) writeFileSync(join(dir, 'demo.env'), text);
-    return spawnSync(process.execPath, [join(here, '..', 'lib', 'headers.mjs'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: '', ...env } });
+    const project = projectFolder(dir);
+    return spawnSync(process.execPath, [join(here, '..', 'lib', 'headers.mjs'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: project, ...env } });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -33,7 +35,7 @@ test('the label comes from the project config when none is given', () => {
   try {
     mkdirSync(join(project, '.ainoflow'));
     writeFileSync(join(project, '.ainoflow', 'config.json'), '{ "label": "demo" }');
-    const result = run('AINOFLOW_API_KEY=example-key\nAINOFLOW_AGENT_ID=example-agent\n', { args: [], cwd: project });
+    const result = run('AINOFLOW_API_KEY=example-key\nAINOFLOW_AGENT_ID=example-agent\n', { args: [], cwd: project, env: { AINOFLOW_PROJECT_DIR: '' } });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).Authorization, 'Bearer example-key');
   } finally { rmSync(project, { recursive: true, force: true }); }
@@ -45,6 +47,6 @@ test('without a key nothing is printed, and the error shows no stored value', ()
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
     assert.doesNotMatch(result.stderr, /example-/);
-    assert.match(result.stderr, /ainoflow-connect-project/);
+    assert.match(result.stderr, /ainoflow status/);
   }
 });
