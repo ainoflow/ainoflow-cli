@@ -26,7 +26,8 @@ test('credentials, addresses and private names are refused by kind, without repe
       [`join ${'alnk_'}${'0'.repeat(64)}`, /an Ainoflow link/],
       [`mail ${['sales', 'example.org'].join('@')}`, /an email address/],
       ['we met north-star  bakery today', /names "North Star Bakery"/],
-      ['Привет, Örjan!', /names "Örjan"/],
+      // A greeting in Cyrillic, written by code points: messages come in every language, the repository stays English.
+      ['\u041f\u0440\u0438\u0432\u0435\u0442, Örjan!', /names "Örjan"/],
     ];
     for (const [body, reason] of cases) {
       const result = s.run(['--check', s.text(body)]);

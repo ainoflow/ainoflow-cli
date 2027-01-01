@@ -13,7 +13,7 @@ const git = (cwd, ...args) => {
   return run.stdout.trim();
 };
 function scratch() {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ainoflow-project-')));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'ainoflow-project-')));
   return { dir, at: (...parts) => join(dir, ...parts), done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 function repository(dir, origin) {

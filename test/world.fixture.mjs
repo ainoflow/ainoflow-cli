@@ -1,7 +1,7 @@
 // Test fixture, no product code: a project with its settings, the account's key folder, a stand-in service that
 // answers what a test sets, and a runner of the command line in that project.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,7 +20,8 @@ export function projectFolder(parent, label = 'demo') {
 }
 
 export async function world({ config = { version: 2, label: 'demo' }, names = '# none\n', answer } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'ainoflow-cli-'));
+  // The real path, as the command reports it (on Windows a temporary folder may have a short name).
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'ainoflow-cli-')));
   const project = join(dir, 'project');
   const keys = join(dir, 'keys');
   mkdirSync(join(project, '.ainoflow'), { recursive: true });
