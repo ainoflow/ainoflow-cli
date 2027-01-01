@@ -29,7 +29,8 @@ major version.
 
 ```
 bin/ainoflow.mjs     the command npm installs; starts lib/cli.mjs
-lib/cli.mjs          dispatch by command name, --version, exit codes
+lib/cli.mjs          dispatch by command name, --help, --version, exit codes
+lib/about.mjs        the version, and each command's usage: the comment at the top of its module
 lib/project.mjs      the project of a folder: label from origin or the committed config, its labels
 lib/keyfile.mjs      key files, labels given to commands, the listener lock
 lib/client.mjs       the REST client: retries of what may pass, refusals, only the Ainoflow host

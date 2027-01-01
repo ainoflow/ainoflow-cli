@@ -12,6 +12,7 @@ It never prints a key, and it never uses the key of another project.
 $ ainoflow status
 {
   "connected": true,
+  "version": "0.1.0",
   "folder": "/work/demo",
   "label": "demo",
   "labelFrom": "origin",

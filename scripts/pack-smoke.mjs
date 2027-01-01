@@ -1,7 +1,7 @@
 // Packs the package, installs the tarball the way a machine's maintainer does (npm install -g, here into an empty
-// prefix), and runs the installed ainoflow: --version, --help, and status, first in a repository with no key for its
-// label, then with a key against a stand-in service. On Linux and macOS the installed package is made read-only
-// first, as it is when root installs it: the command must never write into its own folder.
+// prefix), and runs the installed ainoflow: --version, --help, the usage of some commands, and status, first in a
+// repository with no key for its label, then with a key against a stand-in service. On Linux and macOS the installed
+// package is made read-only first, as it is when root installs it: the command must never write into its own folder.
 // With a directory argument the tarball that passed is kept there, so a release publishes the very file these
 // checks ran on.
 //   node scripts/pack-smoke.mjs [<directory>]
@@ -70,6 +70,12 @@ try {
   assert.equal(version.stdout.trim(), manifest.version);
   const help = await ainoflow(bin, ['--help'], { cwd: project, env });
   assert.match(help.stdout, /ainoflow status/);
+  // The usage of a command is read from the installed module, so it must travel in the package.
+  for (const name of ['status', 'setup', 'send']) {
+    const usage = await ainoflow(bin, [name, '--help'], { cwd: project, env });
+    assert.equal(usage.status, 0, `${name} --help: ${usage.stderr}`);
+    assert.match(usage.stdout, new RegExp(`\\b${name}\\b`), `${name} --help`);
+  }
 
   const missing = await ainoflow(bin, ['status'], { cwd: join(project, 'src'), env });
   assert.equal(missing.status, 3, missing.stderr);
@@ -77,6 +83,7 @@ try {
   assert.equal(none.label, 'demo');
   assert.equal(none.labelFrom, 'origin');
   assert.equal(none.connected, false);
+  assert.equal(none.version, manifest.version);
 
   await new Promise((done) => http.listen(0, '127.0.0.1', done));
   writeFileSync(join(keys, 'demo.env'), 'AINOFLOW_API_KEY=akv1.example-smoke-key\nAINOFLOW_AGENT_ID=agent-1\n', { mode: 0o600 });

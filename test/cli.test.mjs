@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { usageOf, version } from '../lib/about.mjs';
+import { COMMANDS } from '../lib/cli.mjs';
 import { key, world } from './world.fixture.mjs';
+
+const SCRIPTS = ['headers', 'watch', 'listening', 'outgoing', 'store-key', 'setup'];
 
 test('help lists the commands, and an unknown command says so', async () => {
   const w = await world();
@@ -11,6 +15,37 @@ test('help lists the commands, and an unknown command says so', async () => {
     const unknown = await w.run(['nothing']);
     assert.equal(unknown.status, 1);
     assert.match(unknown.stderr, /Unknown command "nothing"/);
+  } finally { w.done(); }
+});
+
+test('every command prints the usage at the top of its module with --help, -h or help <command>, and does nothing else', async () => {
+  const w = await world();
+  try {
+    for (const [name, file] of [...Object.entries(COMMANDS), ...SCRIPTS.map((script) => [script, `${script}.mjs`])]) {
+      const text = usageOf(file);
+      assert.match(text, new RegExp(`(^|\\s)${name}(\\s|$)`, 'm'), `the usage of ${name} names it`);
+      for (const args of [[name, '--help'], [name, 'list', '-h'], ['help', name]]) {
+        const result = await w.run(args);
+        assert.equal(result.status, 0, `${args.join(' ')}: ${result.stderr}`);
+        assert.equal(result.stdout, `${text}\n`, args.join(' '));
+        assert.equal(result.stderr, '', args.join(' '));
+      }
+    }
+    assert.equal(w.seen.length, 0, 'help sends nothing');
+    const unknown = await w.run(['help', 'nothing']);
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, /Unknown command "nothing"/);
+    const after = await w.run(['outgoing', '--check', '-', '--', '--help'], {}, 'plain text');
+    assert.notEqual(after.stdout, `${usageOf('outgoing.mjs')}\n`, 'a --help after -- is an argument, not a question');
+  } finally { w.done(); }
+});
+
+test('--version prints the version of the package', async () => {
+  const w = await world();
+  try {
+    const result = await w.run(['--version']);
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.trim(), version());
   } finally { w.done(); }
 });
 

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { version } from '../lib/about.mjs';
 import { key, world } from './world.fixture.mjs';
 
 const me = { kid: 'kid_01TEST', name: 'demo key', agent: { id: 'agent-1', name: 'demo/root' }, homeProjectId: 'p-1',
@@ -21,6 +22,7 @@ test('a connected project: its label and where it came from, the agent, project 
     assert.equal(result.status, 0, result.stderr);
     const status = JSON.parse(result.stdout);
     assert.equal(status.connected, true);
+    assert.equal(status.version, version(), 'the version of the command itself');
     assert.equal(status.label, 'demo');
     assert.equal(status.labelFrom, '.ainoflow/config.json');
     assert.equal(status.folder, w.project);
@@ -45,6 +47,7 @@ test('without a key for the label it says how to connect, sends nothing and exit
     assert.equal(result.status, 3);
     const status = JSON.parse(result.stdout);
     assert.equal(status.connected, false);
+    assert.equal(status.version, version());
     assert.equal(status.label, 'demo');
     assert.match(status.next, /no key for "demo"/);
     assert.match(status.next, /incoming/);
