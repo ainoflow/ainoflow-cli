@@ -87,18 +87,18 @@ test('in Git a label of the config counts once committed; a label only in the wo
   const s = scratch();
   try {
     const repo = repository(s.at('checkout'), 'https://github.com/acme/demo.git');
-    config(repo, { version: 2, label: 'lifeplan', connections: [{ name: 'main', sessions: 'all' }, { name: 'intake', label: 'demo-intake', sessions: 'intake' }] });
+    config(repo, { version: 2, label: 'other', connections: [{ name: 'main', sessions: 'all' }, { name: 'intake', label: 'demo-intake', sessions: 'intake' }] });
     const edited = findProject(repo);
     assert.equal(edited.label, 'demo', 'the origin label stays in force');
     assert.deepEqual([...edited.labels], ['demo']);
-    assert.match(edited.notes.join('\n'), /"lifeplan", which counts only once it is committed/);
+    assert.match(edited.notes.join('\n'), /"other", which counts only once it is committed/);
     assert.match(edited.notes.join('\n'), /"demo-intake", which count only once committed/);
     git(repo, 'add', '.');
     git(repo, 'commit', '-qm', 'exception');
     const committed = findProject(join(repo, 'README.md', '..'));
-    assert.equal(committed.label, 'lifeplan');
+    assert.equal(committed.label, 'other');
     assert.equal(committed.labelFrom, '.ainoflow/config.json');
-    assert.deepEqual([...committed.labels].sort(), ['demo-intake', 'lifeplan']);
+    assert.deepEqual([...committed.labels].sort(), ['demo-intake', 'other']);
     assert.deepEqual(committed.notes, []);
   } finally { s.done(); }
 });

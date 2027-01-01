@@ -162,10 +162,10 @@ test('no link in the file, or a link of another host, exits 2 and sends nothing;
 test('the key of a label that is not this project\'s is never used', async () => {
   const w = await world({ answer: service(() => [200, issued]) });
   try {
-    writeFileSync(join(w.keys, 'lifeplan.env'), 'AINOFLOW_API_KEY=akv1.example-other-key\nAINOFLOW_AGENT_ID=agent-9\n');
-    const result = await w.run(['connect', '--link-file', invitation(w), '--label', 'lifeplan']);
+    writeFileSync(join(w.keys, 'other.env'), 'AINOFLOW_API_KEY=akv1.example-other-key\nAINOFLOW_AGENT_ID=agent-9\n');
+    const result = await w.run(['connect', '--link-file', invitation(w), '--label', 'other']);
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /holds a key for "lifeplan", which is no label of this project \("demo"\)/);
+    assert.match(result.stderr, /holds a key for "other", which is no label of this project \("demo"\)/);
     assert.equal(w.seen.length, 0);
     clean(result);
   } finally { w.done(); }
