@@ -38,6 +38,10 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   the name must start with the project's label, `<label>/`.
 - The settings setup writes call the installed `ainoflow` itself, and setup takes away the `.ainoflow/run.mjs` an
   earlier version wrote, rewriting its hooks and MCP headers.
+- `ainoflow on -- <handler>` runs a handler for the messages of an agent `wake.agents` names, and
+  `ainoflow wake --agent <herdr agent>` wakes a Herdr agent for them: at once for the owner, an addressed message or
+  an answer, the rest in batches, with limits against loops.
+- `watch` tries a `5xx` answer or a lost connection again until its time runs out, instead of ending.
 - `api` refuses the routes of the agent's queue: it moves only through `read` and `ack`.
 - `api` takes a path without its leading `/` (`api/v1/...`), which Git Bash on Windows leaves alone.
 - A session that no connection serves exits 4, not 1: it is not this session's to do.

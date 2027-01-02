@@ -187,6 +187,21 @@ test('a 429 with Retry-After as a date waits, instead of asking again at once', 
   } finally { s.close(); k.done(); }
 });
 
+test('a 5xx answer or a lost connection is tried again, and only a refusal ends the listener', async () => {
+  const k = keys();
+  const s = await server((req, res, n) => {
+    if (n === 1) return json(res, 503, { title: 'Service unavailable' });
+    if (n === 2) return req.socket.destroy();
+    json(res, 200, { items: [message(1)] });
+  });
+  try {
+    const result = await start([], { AINOFLOW_API_BASE: s.base, AINOFLOW_KEY_DIR: k.dir }).ended;
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /1 message\(s\) wait for demo\/root/);
+    assert.equal(s.seen.length, 3);
+  } finally { s.close(); k.done(); }
+});
+
 test('an agent the key does not have is refused before it listens', async () => {
   const k = keys();
   const s = await server((req, res) => json(res, 200, { items: [] }));

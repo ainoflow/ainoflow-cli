@@ -235,6 +235,7 @@ lib/connect.mjs      ainoflow connect
 lib/messaging.mjs lib/content.mjs lib/inbox.mjs lib/api.mjs   commands by area
 lib/guard.mjs lib/outgoing.mjs    the outgoing check, inside every send and write
 lib/watch.mjs lib/listening.mjs   the listener and the Claude Code Stop hook
+lib/on.mjs lib/listener.mjs       on and wake: a handler or a Herdr agent for new messages; the shared lock and wait
 lib/setup.mjs        ainoflow setup and remove: configuration format 2 and what it writes for each client
 lib/clients.mjs      what setup writes for Claude Code and Codex, recognised by its exact form
 lib/connection.mjs lib/doctor.mjs   the connections of the config; the read-only check of a project
@@ -252,7 +253,8 @@ scripts/             test runner, repository checks, pack smoke, release helpers
   session's to do.
 - Tests never reach the real service: they use `test/world.fixture.mjs`, and a test of one script runs in a project
   folder of its own (`projectFolder`), never in the repository it runs from. Child processes get
-  `CLAUDE_CODE_SESSION_ID`, `CI` and `AINOFLOW_*` cleared, or they pick up the developer's session.
+  `CLAUDE_CODE_SESSION_ID`, `HERDR_PANE_ID`, `HC_TERMINAL_ID`, `CI` and `AINOFLOW_*` cleared, or they pick up the
+  developer's session.
 - Every module in `lib/` has its test in `test/`; `scripts/check-repo.mjs` checks it, and that no file holds a
   credential or a home path.
 

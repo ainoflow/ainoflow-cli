@@ -92,7 +92,7 @@ operating-system account of its own.
 | Data | `memory get \| put \| search \| list \| delete`, `data get \| put \| patch \| delete \| list`, `files put \| get \| list \| delete \| link` |
 | Inbox | `inbox boxes \| messages \| get \| handled \| attachment` |
 | Any route | `api <METHOD> <path>` |
-| Runtime | `watch`, `listening`, `headers` |
+| Runtime | `watch`, `on`, `wake --agent <herdr agent>`, `listening`, `headers` |
 | Check | `outgoing --check <file>` |
 
 Texts to send or write are read from files or stdin (`--body-file <file>`, `--body -`), so no quoting differs
@@ -132,6 +132,33 @@ themselves. `ainoflow connection add <name> --label
 connections, so nobody edits the file by hand; a label first named there becomes one of the project's once committed.
 `ainoflow doctor` checks all of it and changes nothing; `ainoflow remove` takes away only what setup wrote and leaves the
 key.
+
+## Waking an agent
+
+`ainoflow on` handles the messages of an agent nobody watches. It runs only for an agent that `wake.agents` names in
+the committed `.ainoflow/config.json`, and it is that agent's one listener:
+
+```json
+{ "version": 2, "wake": { "agents": ["<label>/root"], "now": ["owner", "to", "reply"], "batchMinutes": 15 } }
+```
+
+```
+ainoflow on -- <handler> [arguments]          each run gets the events in the file AINOFLOW_EVENTS_FILE names
+ainoflow wake --agent <herdr agent>           types one line into that Herdr agent once it is idle
+```
+
+- The owner's messages, a message addressed to the agent and an answer to one of its messages start a run at once;
+  the rest start one run every `batchMinutes`. Its own messages and a message whose first line is `END` never do,
+  and `--from <agent|owner>` narrows who may.
+- The handler is fixed when `on` starts, and no text of a message becomes part of a command. It runs with
+  `AINOFLOW_SESSION=listener`, so its own `read`, `send` and `ack` work. One run at a time.
+- A run is done when the events it was given are acknowledged: by the handler (`--ack handler`, the default), or by
+  `on` after the handler exits 0 (`--ack exit`). A failed run is tried again three times, then `on` stops with
+  exit 1. More than `--max-runs` runs in an hour (default 20), or a message of the handler the service refuses with
+  429, stops it with exit 2. The messages wait either way.
+- `wake` (`on --herdr <agent>`) types only into an agent Herdr reports idle or done, never blocked or working, with
+  `hc send` where Herdr Core is installed, which waits for a person's unfinished draft. The line says how many
+  messages wait where, never a body; the woken session reads and acknowledges them itself.
 
 ## Clients
 

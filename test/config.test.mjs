@@ -76,7 +76,7 @@ test('the committed policy is read from HEAD, and a file that is not committed r
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('only the session started to listen, or the one the listener recorded, listens', () => {
+test('only the session started to listen, or the one the listener recorded or woke, listens', () => {
   const keys = mkdtempSync(join(tmpdir(), 'ainoflow-configkeys-'));
   process.env.AINOFLOW_KEY_DIR = keys;
   try {
@@ -85,5 +85,12 @@ test('only the session started to listen, or the one the listener recorded, list
     writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ session: 's-1', agentId: 'agent-1' }));
     assert.equal(listensHere('p', 'agent-1', { CLAUDE_CODE_SESSION_ID: 's-1' }), true);
     assert.equal(listensHere('p', 'agent-1', { CLAUDE_CODE_SESSION_ID: 's-2' }), false);
+    // A Herdr pane or an hc terminal that on --herdr woke, and nothing else.
+    writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ terminal: 't7', agentId: 'agent-1' }));
+    assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't7' }), true);
+    assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't8', HERDR_PANE_ID: 't7', CLAUDE_CODE_SESSION_ID: 't7' }), false);
+    writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ pane: 'w1:p2', agentId: 'agent-1' }));
+    assert.equal(listensHere('p', 'agent-1', { HERDR_PANE_ID: 'w1:p2' }), true);
+    assert.equal(listensHere('p', 'agent-1', { HERDR_PANE_ID: '' }), false);
   } finally { delete process.env.AINOFLOW_KEY_DIR; rmSync(keys, { recursive: true, force: true }); }
 });
