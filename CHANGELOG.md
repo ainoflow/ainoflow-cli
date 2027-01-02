@@ -19,6 +19,7 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   `connect`, `store-key` or `setup --inbox` would write a new key under it.
 - A key goes only to the Ainoflow service: `AINOFLOW_API_BASE` accepts no other host but a loopback address, and that
   only together with `AINOFLOW_ALLOW_LOOPBACK=1`, for tests.
+- A refused `connect` leaves nothing behind, not even the folder for invitations.
 - `ainoflow <command> --help` and `ainoflow help <command>` print the usage of every command, `setup`, `watch` and
   `outgoing` included.
 - Until `.ainoflow/config.json` is committed (outside Git: until it exists), only commands that change nothing run;

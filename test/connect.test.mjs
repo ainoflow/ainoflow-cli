@@ -253,3 +253,16 @@ test('with the label\'s key, --name names the agent that claims: one the key lac
     clean(again);
   } finally { w.done(); }
 });
+
+test('a refusal leaves nothing behind: not even the folder for invitations', async () => {
+  const w = await world({ answer: () => [403, { title: 'This link was already used.' }] });
+  try {
+    const outside = w.file('link.txt', `${w.base}/api/v1/public/links/${secret}`);
+    for (const args of [['--label', 'other'], [], ['--check']]) {
+      const result = await w.run(['connect', '--link-file', outside, ...args]);
+      assert.notEqual(result.status, 0, args.join(' '));
+      assert.equal(existsSync(join(w.keys, 'incoming')), false, args.join(' ') || 'a claim the service refused');
+      assert.ok(existsSync(outside));
+    }
+  } finally { w.done(); }
+});
