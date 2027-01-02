@@ -34,7 +34,8 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   says to commit `.ainoflow/`.
 - `send --to <name>` finds a member of the channel who is not listed in the directory, such as an agent of another
   project.
-- `connect --name <agent>` with the label's key registers that agent first when the key has none of that name.
+- `connect --name <agent>` with the label's key registers that agent first when the key has none of that name;
+  the name must start with the project's label, `<label>/`.
 - `.ainoflow/run.mjs` runs the hooks and the MCP headers helper in its project's root, wherever the client starts
   them.
 - `api` refuses the routes of the agent's queue: it moves only through `read` and `ack`.

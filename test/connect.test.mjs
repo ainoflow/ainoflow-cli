@@ -245,6 +245,12 @@ test('with the label\'s key, --name names the agent that claims: one the key lac
     assert.equal(claims(w).at(-1).headers['x-agent'], 'agent-2');
     assert.equal(JSON.parse(result.stdout).keyStored, false, 'no second key');
     // An agent the key already has claims as itself, and nothing is registered.
+    // An agent named after another project is refused before anything is sent.
+    const seen = w.seen.length;
+    const foreign = await w.run(['connect', '--link-file', invitation(w), '--name', 'other/root']);
+    assert.equal(foreign.status, 2);
+    assert.match(foreign.stderr, /--name takes an agent of "demo"/);
+    assert.equal(w.seen.length, seen);
     const before = w.seen.filter((request) => request.method === 'POST' && request.url === '/api/v1/agents').length;
     const again = await w.run(['connect', '--link-file', invitation(w), '--name', 'demo/root']);
     assert.equal(again.status, 0, again.stderr);
@@ -264,5 +270,20 @@ test('a refusal leaves nothing behind: not even the folder for invitations', asy
       assert.equal(existsSync(join(w.keys, 'incoming')), false, args.join(' ') || 'a claim the service refused');
       assert.ok(existsSync(outside));
     }
+  } finally { w.done(); }
+});
+
+test('a claim refused after --name registered its agent says the agent stays and how to remove it', async () => {
+  const answer = (req, body) => {
+    if (req.url.startsWith('/api/v1/whoami')) return [200, me({ id: 'agent-1', name: 'demo/root' })];
+    if (req.method === 'GET' && req.url.startsWith('/api/v1/agents')) return [200, { items: [] }];
+    if (req.method === 'POST' && req.url === '/api/v1/agents') return [201, { agents: [{ id: 'agent-3', name: JSON.parse(body).agents[0].name }] }];
+    return [403, { title: 'This link was already used.' }];
+  };
+  const w = await world({ answer });
+  try {
+    const result = await w.run(['connect', '--link-file', invitation(w), '--name', 'demo/t3']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /The agent "demo\/t3" was registered for the key and stays: ainoflow agent delete demo\/t3 removes it/);
   } finally { w.done(); }
 });
