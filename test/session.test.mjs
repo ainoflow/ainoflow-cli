@@ -104,7 +104,7 @@ test('once committed the configuration is in force; an edit of the working tree 
     // The session edits the file to give every session the connection: the committed choice stays in force.
     writeFileSync(join(w.project, '.ainoflow', 'config.json'), JSON.stringify({ ...committed, connections: [{ ...committed.connections[0], sessions: 'all' }] }));
     const plain = await w.run(['api', 'GET', '/api/v1/whoami']);
-    assert.equal(plain.status, 1);
+    assert.equal(plain.status, 4);
     assert.match(plain.stderr, /differ from the committed ones/);
     assert.match(plain.stderr, /No connection serves every session/);
   } finally { w.done(); }

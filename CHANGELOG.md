@@ -27,3 +27,5 @@ Every change a user of the command would notice adds a line under `## [Unrelease
 - `send --to <name>` finds a member of the channel who is not listed in the directory, such as an agent of another
   project.
 - `api` refuses the routes of the agent's queue: it moves only through `read` and `ack`.
+- `api` takes a path without its leading `/` (`api/v1/...`), which Git Bash on Windows leaves alone.
+- A session that no connection serves exits 4, not 1: it is not this session's to do.

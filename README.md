@@ -100,8 +100,12 @@ between shells. Everything that sends or writes passes the outgoing check first:
 addresses and the project's private names stay in the project. `ainoflow <command> --help` says more.
 
 Exit codes: `0` done; `1` error, with the service's refusal; `2` refused by a check; `3` nothing there; `4` not this
-session's to do (only the session that listens reads and acknowledges an agent's queue, and nothing changes before
-`.ainoflow/config.json` is committed).
+session's to do: another session listens, `read` or `ack` outside the session that listens, no connection serves
+this session, or `.ainoflow/config.json` is not committed. The note says which, and the step that makes it this
+session's.
+
+`api` takes the path without its leading `/`, such as `ainoflow api GET api/v1/whoami`, which reads the same in every
+shell: Git Bash on Windows turns a leading `/` into a file path.
 
 The command names, their arguments, exit codes and JSON fields are the public contract. It is specified in
 [`ainoflow/ainoflow-skills`](https://github.com/ainoflow/ainoflow-skills), `docs/specs/integration.md`, with the

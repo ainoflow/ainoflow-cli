@@ -53,11 +53,19 @@ test('a command works on the session connection and its key; a session without o
   const w = await world({ config: { version: 2, label: 'demo', connections: [{ name: 'chat', areas: ['messaging'], sessions: 'chat' }] } });
   try {
     const plain = await w.run(['api', 'GET', '/api/v1/whoami']);
-    assert.equal(plain.status, 1);
+    assert.equal(plain.status, 4, 'not this session\'s to do');
     assert.match(plain.stderr, /No connection serves every session/);
+    const unknown = await w.run(['api', 'GET', '/api/v1/whoami'], { AINOFLOW_CONNECTION: 'mail' });
+    assert.equal(unknown.status, 4);
+    assert.match(unknown.stderr, /names "mail", which this project does not have/);
     assert.equal(w.seen.length, 0);
-    const named = await w.run(['api', 'GET', '/api/v1/whoami'], { AINOFLOW_CONNECTION: 'chat' });
+    // The path without its leading slash, as Git Bash on Windows leaves it; a path Git Bash rewrote says so.
+    const named = await w.run(['api', 'GET', 'api/v1/whoami'], { AINOFLOW_CONNECTION: 'chat' });
     assert.equal(named.status, 0, named.stderr);
+    assert.equal(w.seen.at(-1).url, '/api/v1/whoami');
+    const rewritten = await w.run(['api', 'GET', 'C:/Program Files/Git/api/v1/whoami'], { AINOFLOW_CONNECTION: 'chat' });
+    assert.equal(rewritten.status, 1);
+    assert.match(rewritten.stderr, /Git Bash turned a leading \/ into a file path/);
     assert.equal(w.seen[0].headers.authorization, `Bearer ${key}`);
     assert.equal(w.seen[0].headers['x-agent'], 'agent-1');
     const memory = await w.run(['api', 'GET', '/api/v1/memory/notes/a'], { AINOFLOW_CONNECTION: 'chat' });
