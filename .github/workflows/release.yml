@@ -1,0 +1,229 @@
+name: release
+
+# Publishes @ainoflow/cli to npm.
+#
+# Publishing a GitHub Release is the only release action, and only the owner does it. The release tag is the
+# version and selects the channel:
+#   vX.Y.Z-rc.N -> npm dist-tag `next` (the GitHub Release must be a prerelease)
+#   vX.Y.Z      -> npm `latest`
+# The tag's base X.Y.Z must match package.json, and its commit must be on main. A pull request that changes this
+# workflow, the package manifest or the pack check runs the same checks and packs the same tarball without
+# publishing anything.
+#
+# The project's own code - its tests and the pack check - runs only in the `package` job, which cannot authenticate
+# to npm. It hands the tarball it tested to the `npm` job, which publishes that file and runs nothing of the
+# project. Only the jobs that write to npm hold `id-token: write`, and neither runs on a pull request;
+# test/workflows.test.mjs checks both.
+#
+# A final release also points `next` at itself, unless `next` holds a release candidate of a newer version.
+#
+# npm is reached through trusted publishing (GitHub Actions OIDC): no npm token is stored or passed. It needs the
+# trusted publisher configured for the package on npmjs.com - organization ainoflow, repository ainoflow-cli,
+# workflow file release.yml, environment npm, and "Allow npm dist-tag" for the `next` job. npm accepts that
+# configuration only for a package that exists, so the very first version is published once by the owner.
+# Renaming this file breaks publishing until the configuration names the new file.
+#
+# The environment is what binds publishing to a release: npm checks only the repository, the file name and the
+# environment, not the event or the branch, so without it a branch whose copy of this file publishes on a push could
+# publish. The environment `npm` allows deployments from tags `v*` only, and only the owner creates those tags, so
+# a job on any branch or pull request cannot enter it. It needs no reviewer of its own: publishing the release is
+# the owner's approval.
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'package.json'
+      - 'scripts/pack-smoke.mjs'
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Trusted publishing needs npm 11.5.1 or later and `npm dist-tag` through it 11.21.0 or later; the runner's
+  # Node 24 ships an older npm.
+  NPM_VERSION: 11.21.1
+
+jobs:
+  package:
+    name: package ${{ github.event.release.tag_name || 'dry run' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # The full name of the tag, so a branch of the same name cannot stand in for it.
+          ref: ${{ github.event.release.tag_name && format('refs/tags/{0}', github.event.release.tag_name) || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No registry address: nothing in this job can authenticate to npm.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Installed before the pack check, so the package is packed by the npm version that publishes it.
+      - name: Install npm
+        run: |
+          set -euo pipefail
+          npm install -g "npm@$NPM_VERSION"
+          npm --version
+
+      - name: Determine the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          PACKAGE="$(node -p "require('./package.json').version")"
+          if [ "$EVENT" != "release" ]; then
+            echo "version=$PACKAGE" >> "$GITHUB_OUTPUT"
+            echo "channel=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$RELEASE_TAG" =~ ^v([0-9]+[.][0-9]+[.][0-9]+)-rc[.]([1-9][0-9]*)$ ]]; then
+            BASE="${BASH_REMATCH[1]}"
+            VERSION="$BASE-rc.${BASH_REMATCH[2]}"
+            CHANNEL="next"
+            EXPECTED_PRERELEASE="true"
+          elif [[ "$RELEASE_TAG" =~ ^v([0-9]+[.][0-9]+[.][0-9]+)$ ]]; then
+            BASE="${BASH_REMATCH[1]}"
+            VERSION="$BASE"
+            CHANNEL="latest"
+            EXPECTED_PRERELEASE="false"
+          else
+            echo "the release tag must be vX.Y.Z or vX.Y.Z-rc.N (got '$RELEASE_TAG')" >&2
+            exit 1
+          fi
+          [ "$BASE" = "$PACKAGE" ] || {
+            echo "the release base $BASE does not match package.json $PACKAGE" >&2
+            exit 1
+          }
+          [ "$RELEASE_PRERELEASE" = "$EXPECTED_PRERELEASE" ] || {
+            echo "the release is prerelease=$RELEASE_PRERELEASE, which does not match the tag '$RELEASE_TAG'" >&2
+            exit 1
+          }
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor HEAD FETCH_HEAD || {
+            echo "the release tag '$RELEASE_TAG' is not on main" >&2
+            exit 1
+          }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+      - name: Tests
+        run: npm test
+
+      - name: Set the release version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: npm version --no-git-tag-version --allow-same-version "$VERSION"
+
+      - name: Pack, install and run the installed command
+        run: npm run test:pack -- "$RUNNER_TEMP/package"
+
+      # Overwrites, so re-running the whole workflow replaces the tarball of the earlier attempt.
+      - name: Upload the tarball
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  # No checkout and no project code: this job can publish, so it only publishes the tarball the package job tested.
+  npm:
+    name: npm ${{ needs.package.outputs.version }}
+    needs: package
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Install npm
+        run: |
+          set -euo pipefail
+          npm install -g "npm@$NPM_VERSION"
+          npm --version
+
+      - name: Download the tarball
+        uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package
+
+      # The file name carries the version, so a tarball of another version is not found.
+      - name: Publish
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          CHANNEL: ${{ needs.package.outputs.channel }}
+        run: |
+          set -euo pipefail
+          npm publish "$RUNNER_TEMP/package/ainoflow-cli-$VERSION.tgz" \
+            --ignore-scripts --provenance --access public --tag "$CHANNEL"
+
+  # Its own job, so a failed move needs no second publish: re-running it repeats only the move. It runs no code of
+  # the project, only npm and the lines below.
+  next:
+    name: next ${{ needs.package.outputs.version }}
+    needs: [package, npm]
+    if: github.event_name == 'release' && needs.package.outputs.channel == 'latest'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) for npm dist-tag
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Install npm
+        run: |
+          set -euo pipefail
+          npm install -g "npm@$NPM_VERSION"
+          npm --version
+
+      - name: Point next at the final release
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          # A failed read stops here: an unreadable tag must never look like an unset one.
+          TAGS="$(npm view @ainoflow/cli dist-tags --json)"
+          NEXT="$(node -e 'const t = JSON.parse(process.argv[1]); if (typeof t.latest !== "string") process.exit(1); console.log(typeof t.next === "string" ? t.next : "")' "$TAGS")"
+          if [ "$NEXT" = "$VERSION" ]; then
+            echo "next already points at $VERSION"
+            exit 0
+          fi
+          HELD="${NEXT%%-*}"
+          if [ -n "$NEXT" ] && [ "$HELD" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$HELD" "$VERSION" | sort -V | tail -n 1)" = "$HELD" ]; then
+            echo "next stays at $NEXT, a release candidate of a newer version"
+            exit 0
+          fi
+          npm dist-tag add "@ainoflow/cli@$VERSION" next
+          echo "next: ${NEXT:-<unset>} -> $VERSION"

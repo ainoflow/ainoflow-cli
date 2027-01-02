@@ -1,0 +1,40 @@
+{
+  "name": "@ainoflow/cli",
+  "version": "0.1.0",
+  "description": "The ainoflow command: connects a project's coding agents to Ainoflow with this account's own key, and never with another project's.",
+  "keywords": [
+    "ainoflow",
+    "agents",
+    "claude-code",
+    "codex",
+    "cli"
+  ],
+  "homepage": "https://github.com/ainoflow/ainoflow-cli#readme",
+  "bugs": {
+    "url": "https://github.com/ainoflow/ainoflow-cli/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ainoflow/ainoflow-cli.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ainoflow": "bin/ainoflow.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "test:pack": "node scripts/pack-smoke.mjs"
+  }
+}
