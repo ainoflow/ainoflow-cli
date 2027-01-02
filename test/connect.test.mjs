@@ -119,9 +119,6 @@ test('an account that holds the label\'s key claims with it, as its agent, and g
     const printed = JSON.parse(result.stdout);
     assert.equal(printed.keyStored, false);
     assert.equal(printed.accepted.channelId, 'c-1');
-    const named = await w.run(['connect', '--link-file', invitation(w), '--name', 'demo/t2']);
-    assert.equal(named.status, 0, named.stderr);
-    assert.equal(w.seen[2].headers['x-agent'], 'demo/t2');
     clean(result);
   } finally { w.done(); }
 });
@@ -211,5 +208,48 @@ test('a folder of no project connects nothing, not even with --label, and an inv
     assert.equal(labelled.status, 2, labelled.stderr);
     assert.equal(existsSync(join(w.keys, 'demo.env')), false);
     assert.equal(w.seen.length, 0);
+  } finally { w.done(); }
+});
+
+test('with the label\'s key, --name names the agent that claims: one the key lacks is registered first', async () => {
+  const agents = [{ id: 'agent-1', name: 'demo/root' }];
+  const answer = (refuseRegister = false) => (req, body) => {
+    if (req.url.startsWith('/api/v1/whoami')) return [200, me({ id: 'agent-1', name: 'demo/root' })];
+    if (req.method === 'GET' && req.url.startsWith('/api/v1/agents')) return [200, { items: agents }];
+    if (req.method === 'POST' && req.url === '/api/v1/agents') {
+      if (refuseRegister) return [403, { title: 'The key may not register agents.' }];
+      const made = { id: 'agent-2', name: JSON.parse(body).agents[0].name };
+      agents.push(made);
+      return [201, { agents: [made] }];
+    }
+    return [200, { kind: 'channel', agentId: req.headers['x-agent'], channel: { id: 'c-1', name: 'Team' } }];
+  };
+  const claims = (w) => w.seen.filter((request) => request.url.startsWith('/api/v1/public/links/'));
+
+  const refused = await world({ answer: answer(true) });
+  try {
+    const file = invitation(refused);
+    const result = await refused.run(['connect', '--link-file', file, '--name', 'demo/t2']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /could not be registered.*Nothing was claimed/);
+    assert.equal(claims(refused).length, 0);
+    assert.ok(existsSync(file), 'the link file is kept');
+  } finally { refused.done(); }
+
+  const w = await world({ answer: answer() });
+  try {
+    const result = await w.run(['connect', '--link-file', invitation(w), '--name', 'demo/t2']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /registered the agent "demo\/t2"/);
+    assert.deepEqual(JSON.parse(w.seen.find((request) => request.method === 'POST' && request.url === '/api/v1/agents').body), { agents: [{ name: 'demo/t2' }] });
+    assert.equal(claims(w).at(-1).headers['x-agent'], 'agent-2');
+    assert.equal(JSON.parse(result.stdout).keyStored, false, 'no second key');
+    // An agent the key already has claims as itself, and nothing is registered.
+    const before = w.seen.filter((request) => request.method === 'POST' && request.url === '/api/v1/agents').length;
+    const again = await w.run(['connect', '--link-file', invitation(w), '--name', 'demo/root']);
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(claims(w).at(-1).headers['x-agent'], 'agent-1');
+    assert.equal(w.seen.filter((request) => request.method === 'POST' && request.url === '/api/v1/agents').length, before);
+    clean(again);
   } finally { w.done(); }
 });
