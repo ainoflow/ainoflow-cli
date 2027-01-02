@@ -86,7 +86,7 @@ operating-system account of its own.
 
 | Group | Commands |
 | --- | --- |
-| Connect | `status`, `connect`, `store-key`, `setup` |
+| Connect | `status`, `connect`, `store-key`, `setup`, `connection list \| add \| remove`, `doctor`, `remove` |
 | Identity | `whoami`, `agent list \| register <name> \| delete <name or id>` |
 | Messaging | `channels`, `directory`, `history <channel>`, `read`, `ack <sequence>`, `send`, `channel create \| add \| leave \| get`, `link` |
 | Data | `memory get \| put \| search \| list \| delete`, `data get \| put \| patch \| delete \| list`, `files put \| get \| list \| delete \| link` |
@@ -110,6 +110,25 @@ shell: Git Bash on Windows turns a leading `/` into a file path.
 The command names, their arguments, exit codes and JSON fields are the public contract. It is specified in
 [`ainoflow/ainoflow-skills`](https://github.com/ainoflow/ainoflow-skills), `docs/specs/integration.md`, with the
 decision behind it in `docs/decisions/0001-integration-approach.md`, and changes only with a major version.
+
+## Setup
+
+`ainoflow setup [--clients claude,codex] [--mcp | --no-mcp] [--allow messaging | --allow read]` writes, and updates
+only what it wrote itself:
+
+| What | Where |
+| --- | --- |
+| The connections, clients and `mcp` (configuration format 2; a first-version file is moved without widening access) | `.ainoflow/config.json` |
+| One fixed command for hooks and MCP headers, and the agent card to fill with the owner | `.ainoflow/run.mjs`, `.ainoflow/card.md` |
+| Claude Code: allow rules for the commands that read and change nothing, the listening check at the end of a turn, and with `--mcp` the outgoing check before its messaging tools | `.claude/settings.json` |
+| Claude Code with `--mcp`: the servers of the connection every session uses, and of each connection of named sessions | `.mcp.json`, `.ainoflow/<connection>.mcp.json` |
+| Codex: the same allow rules, read once the project is trusted; no MCP settings | `.codex/rules/ainoflow.rules` |
+
+`--allow messaging` also allows `send` and `ack`, which check themselves. `ainoflow connection add <name> --label
+<label> --areas <list> [--sessions <name>] [--untrusted]`, `connection remove <name>` and `connection list` change the
+connections, so nobody edits the file by hand; a label first named there becomes one of the project's once committed.
+`ainoflow doctor` checks all of it and changes nothing; `ainoflow remove` takes away only what setup wrote and leaves the
+key.
 
 ## Clients
 

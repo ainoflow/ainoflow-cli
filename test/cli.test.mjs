@@ -4,7 +4,7 @@ import { usageOf, version } from '../lib/about.mjs';
 import { COMMANDS } from '../lib/cli.mjs';
 import { key, world } from './world.fixture.mjs';
 
-const SCRIPTS = ['headers', 'watch', 'listening', 'outgoing', 'store-key', 'setup'];
+const SCRIPTS = ['headers', 'watch', 'listening', 'outgoing', 'store-key'];
 
 test('help lists the commands, and an unknown command says so', async () => {
   const w = await world();

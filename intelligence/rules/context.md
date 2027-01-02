@@ -47,7 +47,10 @@ lib/connect.mjs      ainoflow connect
 lib/messaging.mjs lib/content.mjs lib/inbox.mjs lib/api.mjs   commands by area
 lib/guard.mjs lib/outgoing.mjs    the outgoing check, inside every send and write
 lib/watch.mjs lib/listening.mjs   the listener and the Claude Code Stop hook
-lib/setup.mjs lib/project-run.mjs lib/headers.mjs lib/store-key.mjs
+lib/setup.mjs        ainoflow setup and remove: configuration format 2 and what it writes for each client
+lib/clients.mjs      what setup writes for Claude Code and Codex, recognised by its exact form
+lib/connection.mjs lib/doctor.mjs   the connections of the config; the read-only check of a project
+lib/project-run.mjs lib/headers.mjs lib/store-key.mjs
 test/                one test file per module; world.fixture.mjs is the stand-in service
 scripts/             test runner, repository checks, pack smoke, release helpers
 ```

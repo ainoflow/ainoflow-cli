@@ -22,6 +22,12 @@ Every change a user of the command would notice adds a line under `## [Unrelease
 - A refused `connect` leaves nothing behind, not even the folder for invitations.
 - `ainoflow <command> --help` and `ainoflow help <command>` print the usage of every command, `setup`, `watch` and
   `outgoing` included.
+- `ainoflow setup [--clients <list>] [--mcp] [--allow messaging]` writes configuration format 2 and moves a
+  first-version file to it without widening access; it writes allow rules and hooks for Claude Code and allow rules
+  for Codex, and MCP settings only with `--mcp`. Its first-version options (`--features`, `--servers`, `--inbox`) are
+  gone, and it prints JSON.
+- `ainoflow connection list | add | remove` changes the connections of `.ainoflow/config.json`.
+- `ainoflow doctor` checks the project's connection and changes nothing; `ainoflow remove` takes away what setup wrote.
 - Until `.ainoflow/config.json` is committed (outside Git: until it exists), only commands that change nothing run;
   sending, writing, deleting, making a link, `read`, `ack` and `headers` exit 4 with "Run `ainoflow setup` first".
   In Git the committed connections are in force, not an edit of the file. `status` says `configured`, and `setup`
