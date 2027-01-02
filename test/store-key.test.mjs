@@ -23,7 +23,7 @@ async function world() {
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const run = (args) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, '..', 'lib', 'store-key.mjs'), 'demo', ...args], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: join(dir, 'keys'), AINOFLOW_LABEL: '', AINOFLOW_AGENT: '' } });
+    const child = spawn(process.execPath, [join(here, '..', 'lib', 'store-key.mjs'), 'demo', ...args], { cwd: project, env: { ...process.env, AINOFLOW_ALLOW_LOOPBACK: '1', AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: join(dir, 'keys'), AINOFLOW_LABEL: '', AINOFLOW_AGENT: '' } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });

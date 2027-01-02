@@ -40,7 +40,7 @@ export async function world({ config = { version: 2, label: 'demo' }, names = '#
     });
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
-  const env = { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys,
+  const env = { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_ALLOW_LOOPBACK: '1', AINOFLOW_KEY_DIR: keys,
     AINOFLOW_AGENT: '', AINOFLOW_CONNECTION: '', AINOFLOW_SESSION: '', CLAUDE_CODE_SESSION_ID: '', CI: '' };
   const run = (args, extra = {}, input, cwd = project) => new Promise((resolve) => {
     const child = spawn(process.execPath, [join(here, '..', 'lib', 'cli.mjs'), ...args], { cwd, env: { ...env, ...extra } });

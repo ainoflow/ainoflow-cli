@@ -74,8 +74,8 @@ guesses.
 
 The project is the one of the working folder: no environment variable chooses it. A label given to a command must
 be one of the project's, whether it reads a key or writes one. `status` reads only the project's own key file: of the
-account's other key files it says how many there are, never which. A key goes only to the Ainoflow service
-(`AINOFLOW_API_BASE` may name a loopback address instead, for tests). In CI (where `CI` is set) a missing key file is
+account's other key files it says how many there are, never which. A key goes only to the Ainoflow service;
+`AINOFLOW_API_BASE` may name a loopback address instead only together with `AINOFLOW_ALLOW_LOOPBACK=1`, for tests. In CI (where `CI` is set) a missing key file is
 replaced by the secret `AINOFLOW_API_KEY`; anywhere else the environment is never read for a key.
 
 This guards against mistakes, not against a session of the same account that sets out to read another key file: the

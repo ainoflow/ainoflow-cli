@@ -55,10 +55,12 @@ test('the project folder is found from a subfolder; a label given must be the pr
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the key goes only to the Ainoflow service, or to a loopback address for tests, whatever AINOFLOW_API_BASE says', () => {
+test('the key goes only to the Ainoflow service, or to a test\'s loopback stand-in named twice, whatever AINOFLOW_API_BASE says', () => {
   assert.equal(apiBase({}), 'https://api.ainoflow.io');
   assert.equal(apiBase({ AINOFLOW_API_BASE: 'https://api.ainoflow.io/' }), 'https://api.ainoflow.io');
-  assert.equal(apiBase({ AINOFLOW_API_BASE: 'http://127.0.0.1:8080' }), 'http://127.0.0.1:8080');
+  assert.equal(apiBase({ AINOFLOW_API_BASE: 'http://127.0.0.1:8080', AINOFLOW_ALLOW_LOOPBACK: '1' }), 'http://127.0.0.1:8080');
+  assert.throws(() => apiBase({ AINOFLOW_API_BASE: 'http://127.0.0.1:8080' }), /together with AINOFLOW_ALLOW_LOOPBACK=1/, 'a loopback base alone is refused');
+  assert.throws(() => apiBase({ AINOFLOW_API_BASE: 'http://localhost:8080', AINOFLOW_ALLOW_LOOPBACK: 'yes' }), /AINOFLOW_ALLOW_LOOPBACK=1/);
   for (const base of ['https://example.com', 'https://api.ainoflow.io.example.com', 'http://api.ainoflow.io', 'not an address']) {
     assert.throws(() => apiBase({ AINOFLOW_API_BASE: base }), (error) => error instanceof Stop && /AINOFLOW_API_BASE/.test(error.message), base);
   }

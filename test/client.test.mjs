@@ -17,7 +17,8 @@ async function server(handler) {
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   process.env.AINOFLOW_API_BASE = `http://127.0.0.1:${http.address().port}`;
-  return { seen, close: () => { delete process.env.AINOFLOW_API_BASE; http.close(); } };
+  process.env.AINOFLOW_ALLOW_LOOPBACK = '1';
+  return { seen, close: () => { delete process.env.AINOFLOW_API_BASE; delete process.env.AINOFLOW_ALLOW_LOOPBACK; http.close(); } };
 }
 const ctx = { stored: { key, agentId: 'agent-1' } };
 const noWait = async () => {};

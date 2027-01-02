@@ -73,6 +73,7 @@ scripts/             test runner, repository checks, pack smoke, release helpers
   long-poll with `[]`.
 - In a JavaScript template literal `\b` is a backspace, not a word boundary; a backtick inside one ends it.
 - Gate a commit on the exit code of the test run itself, never on a `grep` of its output.
+- A stand-in on a loopback address needs `AINOFLOW_ALLOW_LOOPBACK=1` beside `AINOFLOW_API_BASE`, or no key goes there.
 - Creation routes (agents, links, channels) share 60 per hour per key: those calls pass `retryLimited: false`.
 
 ## Commands

@@ -87,7 +87,7 @@ try {
 
   await new Promise((done) => http.listen(0, '127.0.0.1', done));
   writeFileSync(join(keys, 'demo.env'), 'AINOFLOW_API_KEY=akv1.example-smoke-key\nAINOFLOW_AGENT_ID=agent-1\n', { mode: 0o600 });
-  const connected = await ainoflow(bin, ['status'], { cwd: project, env: { ...env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}` } });
+  const connected = await ainoflow(bin, ['status'], { cwd: project, env: { ...env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_ALLOW_LOOPBACK: '1' } });
   assert.equal(connected.status, 0, connected.stderr);
   const status = JSON.parse(connected.stdout);
   assert.equal(status.connected, true);
