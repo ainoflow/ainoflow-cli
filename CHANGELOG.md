@@ -14,8 +14,10 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   shows the kind, level, end and claims left of an invitation; without it the invitation is accepted with the
   label's key when there is one, or as `<label>/root`, the file is deleted and `status` printed.
 - The label is the name of the repository in `origin` (the outermost one for a submodule), so a project needs no
-  `.ainoflow/config.json`. A label in that file counts in Git only once committed, `AINOFLOW_LABEL` is no longer
-  read, and a label given to a command must be one of the project's.
+  `.ainoflow/config.json`. A label in that file counts in Git only once committed, `AINOFLOW_LABEL` and
+  `AINOFLOW_PROJECT_DIR` are no longer read, and a label given to a command must be one of the project's, also where
+  `connect`, `store-key` or `setup --inbox` would write a new key under it.
+- A key goes only to the Ainoflow service: `AINOFLOW_API_BASE` accepts no other host but a loopback address.
 - `ainoflow <command> --help` and `ainoflow help <command>` print the usage of every command, `setup`, `watch` and
   `outgoing` included.
 - Until `.ainoflow/config.json` is committed (outside Git: until it exists), only commands that change nothing run;

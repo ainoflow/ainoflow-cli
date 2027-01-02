@@ -38,7 +38,7 @@ async function world({ groups = CHAT, level = 'write' } = {}) {
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const run = (args = ['demo']) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(copy, 'setup.mjs'), ...args], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: '' } });
+    const child = spawn(process.execPath, [join(copy, 'setup.mjs'), ...args], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_LABEL: '', AINOFLOW_AGENT: '' } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
@@ -204,10 +204,18 @@ test('the inbox connects only on a key of its own that reaches none of the proje
     const foreign = await w.run(['demo', '--inbox', 'other']);
     assert.equal(foreign.status, 2, 'the key of another project is never read as the inbox');
     assert.match(foreign.stderr, /--inbox names "other", which is no label of this project/);
+    const alike = await w.run(['demo', '--inbox', 'demo-inbox']);
+    assert.equal(alike.status, 2, 'a label that only starts like the project\'s may be another project\'s');
+    assert.equal(existsSync(w.at('.ainoflow', 'config.json')), false, 'a refused choice is not recorded');
+
+    // The inbox label is named in the project's settings first (outside Git the file is in force as written).
+    const named = JSON.stringify({ label: 'demo', inbox: { label: 'demo-inbox' } });
+    mkdirSync(w.at('.ainoflow'), { recursive: true });
+    writeFileSync(w.at('.ainoflow', 'config.json'), named);
     const missing = await w.run(['demo', '--inbox', 'demo-inbox']);
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /no key for the inbox label "demo-inbox"/);
-    assert.equal(existsSync(w.at('.ainoflow', 'config.json')), false, 'a refused choice is not recorded');
+    assert.equal(w.read('.ainoflow', 'config.json'), named, 'a refused choice changes nothing');
 
     w.mailbox('demo-inbox', [{ id: 'm', name: 'Mailbox', level: 'read', isHome: true }, { id: 'p', name: 'Demo', level: 'read' }]);
     const shared = await w.run(['demo', '--inbox', 'demo-inbox']);
@@ -353,7 +361,7 @@ test('the hook blocks a private name from a subfolder, and blocks everything whe
     const command = JSON.parse(w.read('.claude', 'settings.json')).hooks.PreToolUse[0].hooks[0].command;
     const call = (body) => JSON.stringify({ tool_name: 'mcp__ainoflow-messaging__messaging_send', tool_input: { body } });
     let cli = join(w.copy, 'cli.mjs');
-    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync(bash, ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_PROJECT_DIR: '', AINOFLOW_CLI: cli, PATH: [dirname(process.execPath), dirname(bash)].join(delimiter) } });
+    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync(bash, ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_CLI: cli, PATH: [dirname(process.execPath), dirname(bash)].join(delimiter) } });
     const denied = hook(call('North Star Bakery wants a quote'));
     assert.equal(denied.status, 0, denied.stderr);
     assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');

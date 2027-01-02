@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const key = 'akv1.example-secret-key';
 
 // A project folder outside Git, below parent, whose .ainoflow/config.json names the label: for a test of one script,
-// which then runs with AINOFLOW_PROJECT_DIR set to it and never reads the label of the repository it runs in.
+// which then runs in it and never reads the label of the repository it runs in.
 export function projectFolder(parent, label = 'demo') {
   const dir = join(parent, 'project');
   mkdirSync(join(dir, '.ainoflow'), { recursive: true });
@@ -40,10 +40,10 @@ export async function world({ config = { version: 2, label: 'demo' }, names = '#
     });
   });
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
-  const env = { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys, AINOFLOW_PROJECT_DIR: project,
+  const env = { ...process.env, AINOFLOW_API_BASE: `http://127.0.0.1:${http.address().port}`, AINOFLOW_KEY_DIR: keys,
     AINOFLOW_AGENT: '', AINOFLOW_CONNECTION: '', AINOFLOW_SESSION: '', CLAUDE_CODE_SESSION_ID: '', CI: '' };
-  const run = (args, extra = {}, input) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, '..', 'lib', 'cli.mjs'), ...args], { cwd: project, env: { ...env, ...extra } });
+  const run = (args, extra = {}, input, cwd = project) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [join(here, '..', 'lib', 'cli.mjs'), ...args], { cwd, env: { ...env, ...extra } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });

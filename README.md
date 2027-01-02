@@ -51,8 +51,9 @@ own folder and never updates itself: the machine's maintainer installs and updat
    When the account already holds the label's key, the invitation is claimed with it (a channel link, for example,
    makes its agent a member) and no second key is made.
 
-`--label <label>` keeps a key under another label of the project, such as `<label>-intake`; `--name <agent>` names
-the new agent, or the agent of an existing key that claims.
+`--label <label>` keeps a key under another label of the project, one its committed `.ainoflow/config.json` names
+for a connection; a key is never kept under a label the project does not name, where another project would take it
+for its own. `--name <agent>` names the new agent, or the agent of an existing key that claims.
 
 5. `ainoflow setup` writes `.ainoflow/config.json` and says what else it writes; commit `.ainoflow/`. Until that file
    is committed (outside Git: until it exists) the project has no connection: commands that change nothing
@@ -71,8 +72,10 @@ a submodule only the outer repository's file counts, so an edited or vendored fi
 cannot read the repository, or there is neither `origin` nor a label, the command stops and says so; it never
 guesses.
 
-A label given to a command must be one of the project's. `status` reads only the project's own key file: of the
-account's other key files it says how many there are, never which. In CI (where `CI` is set) a missing key file is
+The project is the one of the working folder: no environment variable chooses it. A label given to a command must
+be one of the project's, whether it reads a key or writes one. `status` reads only the project's own key file: of the
+account's other key files it says how many there are, never which. A key goes only to the Ainoflow service
+(`AINOFLOW_API_BASE` may name a loopback address instead, for tests). In CI (where `CI` is set) a missing key file is
 replaced by the secret `AINOFLOW_API_KEY`; anywhere else the environment is never read for a key.
 
 This guards against mistakes, not against a session of the same account that sets out to read another key file: the

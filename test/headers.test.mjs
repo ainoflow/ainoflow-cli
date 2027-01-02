@@ -13,7 +13,7 @@ function run(text, { args = ['demo'], env = {}, cwd } = {}) {
   try {
     if (text !== undefined) writeFileSync(join(dir, 'demo.env'), text);
     const project = projectFolder(dir);
-    return spawnSync(process.execPath, [join(here, '..', 'lib', 'headers.mjs'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_AGENT: '', AINOFLOW_PROJECT_DIR: project, ...env } });
+    return spawnSync(process.execPath, [join(here, '..', 'lib', 'headers.mjs'), ...args], { cwd: cwd ?? project, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: dir, AINOFLOW_AGENT: '', ...env } });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -35,7 +35,7 @@ test('the label comes from the project config when none is given', () => {
   try {
     mkdirSync(join(project, '.ainoflow'));
     writeFileSync(join(project, '.ainoflow', 'config.json'), '{ "label": "demo" }');
-    const result = run('AINOFLOW_API_KEY=example-key\nAINOFLOW_AGENT_ID=example-agent\n', { args: [], cwd: project, env: { AINOFLOW_PROJECT_DIR: '' } });
+    const result = run('AINOFLOW_API_KEY=example-key\nAINOFLOW_AGENT_ID=example-agent\n', { args: [], cwd: project });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).Authorization, 'Bearer example-key');
   } finally { rmSync(project, { recursive: true, force: true }); }

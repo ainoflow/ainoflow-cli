@@ -15,8 +15,9 @@ function project(config) {
   writeFileSync(join(dir, 'project', '.ainoflow', 'config.json'), JSON.stringify(config));
   writeFileSync(join(dir, 'keys', 'demo.env'), 'AINOFLOW_API_KEY=akv1.example-secret-key\nAINOFLOW_AGENT_ID=agent-1\n');
   process.env.AINOFLOW_KEY_DIR = join(dir, 'keys');
-  process.env.AINOFLOW_PROJECT_DIR = join(dir, 'project');
-  return () => { delete process.env.AINOFLOW_KEY_DIR; delete process.env.AINOFLOW_PROJECT_DIR; rmSync(dir, { recursive: true, force: true }); };
+  const before = process.cwd();
+  process.chdir(join(dir, 'project'));
+  return () => { delete process.env.AINOFLOW_KEY_DIR; process.chdir(before); rmSync(dir, { recursive: true, force: true }); };
 }
 
 test('the context holds the connection, its key, the agent and the policy in force', () => {

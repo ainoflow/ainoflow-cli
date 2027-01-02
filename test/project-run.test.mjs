@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
@@ -10,7 +10,7 @@ import { installed } from '../lib/project-run.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const fake = (file, from) => {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `export async function runCli(argv) { console.log(JSON.stringify({ from: ${JSON.stringify(from)}, args: argv.slice(2), dir: process.env.AINOFLOW_PROJECT_DIR })); }`);
+  writeFileSync(file, `export async function runCli(argv) { console.log(JSON.stringify({ from: ${JSON.stringify(from)}, args: argv.slice(2), cwd: process.cwd(), dir: process.env.AINOFLOW_PROJECT_DIR ?? null })); }`);
 };
 function project() {
   const dir = mkdtempSync(join(tmpdir(), 'ainoflow-run-'));
@@ -21,7 +21,7 @@ function project() {
   return { dir, root, run, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('it starts the installed command with every argument and the project folder, from any subfolder', () => {
+test('it starts the installed command with every argument, in the folder it was started in, and names no folder in the environment', () => {
   const p = project();
   try {
     const cli = join(p.dir, 'checkout', 'lib', 'cli.mjs');
@@ -29,7 +29,7 @@ test('it starts the installed command with every argument and the project folder
     mkdirSync(join(p.root, 'src'));
     const result = p.run(['send', 'Team', '--to', 'x'], { AINOFLOW_CLI: cli }, join(p.root, 'src'));
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(JSON.parse(result.stdout), { from: 'checkout', args: ['send', 'Team', '--to', 'x'], dir: p.root });
+    assert.deepEqual(JSON.parse(result.stdout), { from: 'checkout', args: ['send', 'Team', '--to', 'x'], cwd: realpathSync(join(p.root, 'src')), dir: null });
   } finally { p.done(); }
 });
 

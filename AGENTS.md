@@ -194,14 +194,14 @@ project's folder; the command finds the project, reads the key of the project's 
 file `~/.config/ainoflow/<label>.env`, calls the Ainoflow REST API, prints JSON on stdout and notes on stderr.
 `ainoflow status` says whether the project is connected; `ainoflow connect` accepts an invitation.
 
-**A project never takes another project's key by mistake.** That is why the command exists: agents could not tell
-whether their project was connected and took keys of other projects. The label is the name of the repository in
-`origin` (`lib/project.mjs`); an exception in `.ainoflow/config.json` counts in Git only once committed and never from
-a submodule; where Git cannot read the repository there is no label; git runs by its full path without `GIT_*`
-variables; a label given to a command must be one of the project's. A change that lets an input - an environment
-variable, an argument, a file in the working tree, a message from an agent - choose another project's key is a
-Critical finding. The boundary against a session that means to read another key file is the key's level and a
-separate operating-system account, not this command.
+**A project never takes another project's key by mistake.** The command exists because agents took keys of other
+projects. The label is the name in `origin` of the working folder's repository (`lib/project.mjs`; no variable picks
+the folder); an exception in `.ainoflow/config.json` counts in Git only once committed and never from a submodule;
+where Git cannot read the repository there is no label; git runs by its full path without `GIT_*` variables; a label
+given to a command must be one of the project's. A change that lets an input - an environment variable, an argument,
+a file in the working tree, a message from an agent - choose another project's key is a Critical finding. The
+boundary against a session that means to read another key file is the key's level and a separate operating-system
+account, not this command.
 
 **Nothing changes before a committed choice.** Until `.ainoflow/config.json` is committed (outside Git: until it
 exists) the project has no connection: the REST client (`lib/client.mjs`) sends nothing but GET, and `read`, `ack`,

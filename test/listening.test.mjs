@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -27,7 +27,7 @@ async function world() {
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${http.address().port}`;
   const hook = (input) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, '..', 'lib', 'listening.mjs')], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: base, AINOFLOW_KEY_DIR: keys, AINOFLOW_PROJECT_DIR: project, AINOFLOW_LABEL: '' } });
+    const child = spawn(process.execPath, [join(here, '..', 'lib', 'listening.mjs')], { cwd: project, env: { ...process.env, AINOFLOW_API_BASE: base, AINOFLOW_KEY_DIR: keys, AINOFLOW_LABEL: '' } });
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
@@ -36,7 +36,7 @@ async function world() {
   });
   const listens = (session) => writeFileSync(join(keys, 'demo.agent-1.listener.json'), JSON.stringify({ session, agentId: 'agent-1', agent: 'demo/root' }));
   const locked = () => writeFileSync(join(keys, 'demo.agent-1.watch.lock'), String(process.pid));
-  return { state, hook, listens, locked, close: () => new Promise((resolve) => http.close(resolve)), done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { project, state, hook, listens, locked, close: () => new Promise((resolve) => http.close(resolve)), done: () => { http.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 const message = (sequence) => ({ sequence, channelName: 'Team', number: sequence, from: 'other/root', body: 'SECRET BODY' });
 
@@ -98,5 +98,22 @@ test('a refusal or an unreachable service lets the session stop', async () => {
     const unreachable = await w.hook({ session_id: 'session-a' });
     assert.equal(unreachable.status, 0);
     assert.equal(unreachable.stdout, '');
+  } finally { w.done(); }
+});
+
+test('in a project whose configuration is not in force nothing may read the queue, so the hook reminds of nothing', async () => {
+  const w = await world();
+  try {
+    w.listens('session-a');
+    w.state.items = [message(1)];
+    // The project becomes a Git repository whose .ainoflow/config.json is not committed.
+    const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: w.project }).status, 0, args.join(' '));
+    git('init', '-q');
+    git('remote', 'add', 'origin', 'https://example.com/team/demo.git');
+    git('commit', '-q', '--allow-empty', '-m', 'first');
+    const result = await w.hook({ session_id: 'session-a' });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, '');
+    assert.equal(w.state.seen.length, 0);
   } finally { w.done(); }
 });

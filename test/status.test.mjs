@@ -90,7 +90,7 @@ test('in a repository without config the label comes from origin', async () => {
     const repo = join(w.dir, 'checkout');
     mkdirSync(join(repo, 'src'), { recursive: true });
     for (const args of [['init', '-q'], ['remote', 'add', 'origin', 'https://github.com/acme/Demo.git']]) assert.equal(spawnSync('git', args, { cwd: repo }).status, 0);
-    const result = await w.run(['status'], { AINOFLOW_PROJECT_DIR: join(repo, 'src') });
+    const result = await w.run(['status'], {}, undefined, join(repo, 'src'));
     assert.equal(result.status, 0, result.stderr);
     const status = JSON.parse(result.stdout);
     assert.equal(status.label, 'demo');
@@ -110,5 +110,19 @@ test('in CI only, a missing key file is replaced by AINOFLOW_API_KEY', async () 
     assert.equal(JSON.parse(inside.stdout).keyFrom, 'AINOFLOW_API_KEY');
     assert.equal(w.seen[0].headers.authorization, 'Bearer akv1.example-ci-key');
     assert.doesNotMatch(inside.stdout, /example-ci/);
+  } finally { w.done(); }
+});
+
+test('AINOFLOW_PROJECT_DIR left by another project is not read: the working folder alone names the project', async () => {
+  const w = await world({ answer: () => [200, me] });
+  try {
+    const other = join(w.dir, 'other');
+    mkdirSync(join(other, '.ainoflow'), { recursive: true });
+    writeFileSync(join(other, '.ainoflow', 'config.json'), JSON.stringify({ version: 2, label: 'other' }));
+    writeFileSync(join(w.keys, 'other.env'), 'AINOFLOW_API_KEY=akv1.example-other-key\n');
+    const result = await w.run(['status'], { AINOFLOW_PROJECT_DIR: other });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).label, 'demo');
+    assert.equal(w.seen[0].headers.authorization, `Bearer ${key}`);
   } finally { w.done(); }
 });

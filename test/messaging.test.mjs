@@ -124,3 +124,17 @@ test('a connection without messaging reaches no messaging command', async () => 
     assert.equal(w.seen.length, 0);
   } finally { w.done(); }
 });
+
+test('agent delete removes an agent of the key as that agent, in a project whose configuration is in force', async () => {
+  const w = await world({ answer: service({
+    'GET /api/v1/agents': () => [200, { items: [{ id: 'agent-1', name: 'demo/root' }, { id: 'agent-2', name: 'demo/t2' }] }],
+    'DELETE /api/v1/agents/agent-2': () => [200, { deleted: true }],
+  }) });
+  try {
+    const result = await w.run(['agent', 'delete', 'demo/t2']);
+    assert.equal(result.status, 0, result.stderr);
+    const sent = w.seen.find((request) => request.method === 'DELETE');
+    assert.equal(sent.url, '/api/v1/agents/agent-2');
+    assert.equal(sent.headers['x-agent'], 'agent-2');
+  } finally { w.done(); }
+});

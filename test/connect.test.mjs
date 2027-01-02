@@ -90,8 +90,9 @@ test('a first claim keeps the new key in a private file as <label>/root, deletes
   } finally { w.done(); }
 });
 
-test('--name names the new agent, and --label a new label, which needs no key of the project', async () => {
-  const w = await world({ answer: service(() => [200, { ...issued, name: 'demo-intake/reader' }], me({ id: 'agent-7', name: 'demo-intake/reader' })) });
+test('--name names the new agent, and --label another label the project names, which needs no key of the project', async () => {
+  const config = { version: 2, label: 'demo', connections: [{ name: 'main', sessions: 'all' }, { name: 'intake', label: 'demo-intake', areas: ['messaging'], sessions: 'intake' }] };
+  const w = await world({ config, answer: service(() => [200, { ...issued, name: 'demo-intake/reader' }], me({ id: 'agent-7', name: 'demo-intake/reader' })) });
   try {
     const result = await w.run(['connect', '--link-file', invitation(w), '--label', 'demo-intake', '--name', 'demo-intake/reader']);
     assert.equal(result.status, 0, result.stderr);
@@ -177,19 +178,26 @@ test('no link in the file, or a link of another host, exits 2 and sends nothing;
   } finally { w.done(); }
 });
 
-test('the key of a label that is not this project\'s is never used', async () => {
+test('the key of a label that is not this project\'s is never used, and no key is kept under it', async () => {
   const w = await world({ answer: service(() => [200, issued]) });
   try {
     writeFileSync(join(w.keys, 'other.env'), 'AINOFLOW_API_KEY=akv1.example-other-key\nAINOFLOW_AGENT_ID=agent-9\n');
     const result = await w.run(['connect', '--link-file', invitation(w), '--label', 'other']);
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /holds a key for "other", which is no label of this project \("demo"\)/);
-    assert.equal(w.seen.length, 0);
+    assert.match(result.stderr, /"other" is no label of this project \("demo"\)/);
+    assert.match(readFileSync(join(w.keys, 'other.env'), 'utf8'), /example-other-key/);
     clean(result);
+    // Nor is a new key kept under another label, where the project of that name would take it for its own.
+    for (const label of ['fresh', 'demo-web']) {
+      const planted = await w.run(['connect', '--link-file', invitation(w), '--label', label]);
+      assert.equal(planted.status, 2, label);
+      assert.equal(existsSync(join(w.keys, `${label}.env`)), false, label);
+    }
+    assert.equal(w.seen.length, 0);
   } finally { w.done(); }
 });
 
-test('a folder of no project needs --label, and an invitation outside the folder for invitations is noted', async () => {
+test('a folder of no project connects nothing, not even with --label, and an invitation outside the folder for invitations is noted', async () => {
   const w = await world({ answer: service(() => [200, issued]) });
   try {
     rmSync(join(w.project, '.ainoflow'), { recursive: true });
@@ -197,11 +205,11 @@ test('a folder of no project needs --label, and an invitation outside the folder
     const outside = w.file('link.txt', `${w.base}/api/v1/public/links/${secret}`);
     const result = await w.run(['connect', '--link-file', outside]);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /belongs to no project.*--label <label>/s);
+    assert.match(result.stderr, /belongs to no project/);
     assert.match(result.stderr, /outside .*incoming/);
-    assert.equal(w.seen.length, 0);
     const labelled = await w.run(['connect', '--link-file', outside, '--label', 'demo']);
-    assert.equal(labelled.status, 0, labelled.stderr);
-    assert.equal(JSON.parse(labelled.stdout).status.labelFrom, '--label');
+    assert.equal(labelled.status, 2, labelled.stderr);
+    assert.equal(existsSync(join(w.keys, 'demo.env')), false);
+    assert.equal(w.seen.length, 0);
   } finally { w.done(); }
 });

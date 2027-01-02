@@ -36,7 +36,7 @@ function keys() {
   return { dir, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 function start(args, env) {
-  const child = spawn(process.execPath, [join(here, '..', 'lib', 'watch.mjs'), 'demo', ...args], { env: { ...process.env, AINOFLOW_PROJECT_DIR: env?.AINOFLOW_KEY_DIR ? join(env.AINOFLOW_KEY_DIR, 'project') : '', AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', CLAUDECODE: '', ...env } });
+  const child = spawn(process.execPath, [join(here, '..', 'lib', 'watch.mjs'), 'demo', ...args], { cwd: env?.AINOFLOW_KEY_DIR ? join(env.AINOFLOW_KEY_DIR, 'project') : undefined, env: { ...process.env, AINOFLOW_AGENT: '', CLAUDE_CODE_SESSION_ID: '', CLAUDECODE: '', ...env } });
   let stdout = '', stderr = '';
   child.stdout.on('data', (d) => { stdout += d; });
   child.stderr.on('data', (d) => { stderr += d; });

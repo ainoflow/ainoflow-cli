@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { agentOf, projectDir, readKeyFile, writeKeyFile } from '../lib/keyfile.mjs';
+import { Stop, agentOf, apiBase, projectDir, readKeyFile, writeKeyFile } from '../lib/keyfile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The real path, as the command reports it (on Windows a temporary folder may have a short name such as RUNNER~1).
@@ -31,7 +31,7 @@ test('the session agent wins over the stored one', () => {
   assert.equal(agentOf({ agentId: 'agent-1', agentName: 'demo/root' }, {}), 'agent-1');
 });
 
-test('the project folder is found from a subfolder; a label given must be the project\'s, unless a new key file is made', () => {
+test('the project folder is found from a subfolder; a label given must be the project\'s, a new one too', () => {
   const dir = temp();
   try {
     mkdirSync(join(dir, '.ainoflow'));
@@ -39,8 +39,8 @@ test('the project folder is found from a subfolder; a label given must be the pr
     const connections = [{ name: 'main', sessions: 'all' }, { name: 'chat', label: 'demo-chat', areas: ['messaging'], sessions: 'chat' }];
     writeFileSync(join(dir, '.ainoflow', 'config.json'), JSON.stringify({ version: 2, label: 'demo', connections }));
     assert.equal(projectDir(join(dir, 'src', 'deep')), dir);
-    const script = `import { projectLabel } from ${JSON.stringify(pathToFileURL(join(here, '..', 'lib', 'keyfile.mjs')).href)}; const [given, create] = process.argv.slice(1); console.log(projectLabel(given || undefined, { create: create === 'create' }));`;
-    const label = (args, env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', script, ...args], { cwd: join(dir, 'src'), encoding: 'utf8', env: { ...process.env, AINOFLOW_PROJECT_DIR: '', ...env } });
+    const script = `import { projectLabel } from ${JSON.stringify(pathToFileURL(join(here, '..', 'lib', 'keyfile.mjs')).href)}; const [given] = process.argv.slice(1); console.log(projectLabel(given || undefined));`;
+    const label = (args, env = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', script, ...args], { cwd: join(dir, 'src'), encoding: 'utf8', env: { ...process.env, ...env } });
     assert.equal(label([]).stdout.trim(), 'demo');
     assert.equal(label(['demo-chat']).stdout.trim(), 'demo-chat');
     assert.equal(label([], { AINOFLOW_LABEL: 'other' }).stdout.trim(), 'demo', 'AINOFLOW_LABEL is not read');
@@ -48,9 +48,18 @@ test('the project folder is found from a subfolder; a label given must be the pr
     assert.equal(other.status, 2);
     assert.match(other.stderr, /"other" is no label of this project \("demo", "demo-chat"\)/);
     assert.equal(other.stdout, '');
-    assert.equal(label(['other', 'create']).stdout.trim(), 'other');
+    assert.equal(label(['demo-web']).status, 2, 'a label that only starts like the project\'s is another project\'s');
     const bad = label(['Bad Label']);
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /label/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the key goes only to the Ainoflow service, or to a loopback address for tests, whatever AINOFLOW_API_BASE says', () => {
+  assert.equal(apiBase({}), 'https://api.ainoflow.io');
+  assert.equal(apiBase({ AINOFLOW_API_BASE: 'https://api.ainoflow.io/' }), 'https://api.ainoflow.io');
+  assert.equal(apiBase({ AINOFLOW_API_BASE: 'http://127.0.0.1:8080' }), 'http://127.0.0.1:8080');
+  for (const base of ['https://example.com', 'https://api.ainoflow.io.example.com', 'http://api.ainoflow.io', 'not an address']) {
+    assert.throws(() => apiBase({ AINOFLOW_API_BASE: base }), (error) => error instanceof Stop && /AINOFLOW_API_BASE/.test(error.message), base);
+  }
 });
