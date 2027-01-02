@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { installed } from '../lib/project-run.mjs';
+import { forClient, installed } from '../lib/project-run.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fake = (file, from) => {
@@ -30,6 +30,25 @@ test('it starts the installed command with every argument, in the folder it was 
     const result = p.run(['send', 'Team', '--to', 'x'], { AINOFLOW_CLI: cli }, join(p.root, 'src'));
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout), { from: 'checkout', args: ['send', 'Team', '--to', 'x'], cwd: realpathSync(join(p.root, 'src')), dir: null });
+  } finally { p.done(); }
+});
+
+test('the hooks and the headers helper run in the project the file belongs to, from wherever the client starts them', () => {
+  const p = project();
+  try {
+    const cli = join(p.dir, 'checkout', 'lib', 'cli.mjs');
+    fake(cli, 'checkout');
+    const elsewhere = join(p.dir, 'another-repository');
+    mkdirSync(elsewhere);
+    for (const args of [['outgoing'], ['outgoing', 'demo'], ['listening'], ['headers', 'demo']]) {
+      const result = p.run(args, { AINOFLOW_CLI: cli }, elsewhere);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(JSON.parse(result.stdout).cwd, realpathSync(p.root), args.join(' '));
+    }
+    for (const args of [['outgoing', '--check', 'draft.md'], ['outgoing', '--names-none'], ['send', 'Team', '--body-file', 'draft.md']]) {
+      assert.equal(JSON.parse(p.run(args, { AINOFLOW_CLI: cli }, elsewhere).stdout).cwd, realpathSync(elsewhere), args.join(' '));
+    }
+    assert.equal(forClient(['status']), false);
   } finally { p.done(); }
 });
 
