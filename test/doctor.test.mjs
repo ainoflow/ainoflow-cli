@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { key, world } from './world.fixture.mjs';
+
+// The command run.mjs starts: this checkout's, as no package is installed where the tests run.
+const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'cli.mjs');
 
 const otherKey = 'akv1.example-other-key';
 const who = (projects) => ({ kid: 'k', agent: { id: 'agent-1', name: 'demo/root' }, projects, areas: [] });
@@ -12,7 +16,7 @@ const answers = {
   [`Bearer ${otherKey}`]: who([{ id: 'm', name: 'Mailbox', level: 'read', isHome: true }, { id: 'p', name: 'Demo', level: 'read' }]),
 };
 const answer = (req) => (answers[req.headers.authorization] ? [200, answers[req.headers.authorization]] : [401, { title: 'The credential does not authenticate.' }]);
-const doctor = async (w) => { const result = await w.run(['doctor']); return { ...result, out: JSON.parse(result.stdout) }; };
+const doctor = async (w, env = { AINOFLOW_CLI: cli }) => { const result = await w.run(['doctor'], env); return { ...result, out: JSON.parse(result.stdout) }; };
 const check = (out, name) => out.checks.find((entry) => entry.check === name);
 
 test('a project set up and connected passes every check, and doctor changes nothing', async () => {
@@ -27,6 +31,10 @@ test('a project set up and connected passes every check, and doctor changes noth
     assert.equal(check(result.out, 'policy').detail, 'strict');
     assert.equal(w.seen.filter((request) => request.method !== 'GET').length, before, 'nothing but GET');
     assert.doesNotMatch(result.stdout + result.stderr, /example-secret|akv1/);
+    // Without an installed command run.mjs starts nothing, and the hooks do nothing.
+    const none = await doctor(w, { AINOFLOW_CLI: join(w.dir, 'nowhere.mjs'), PATH: '' });
+    assert.equal(none.status, 1);
+    assert.match(check(none.out, 'installed command').next, /npm install -g @ainoflow\/cli/);
   } finally { w.done(); }
 });
 
@@ -80,5 +88,37 @@ test('in Git a configuration not committed fails, and a working copy that differ
     const differs = check((await doctor(w)).out, 'working copy');
     assert.equal(differs.warning, true);
     assert.match(differs.detail, /differ from the committed ones/);
+  } finally { w.done(); }
+});
+
+test('with MCP on, a missing outgoing check or server file fails: what MCP sends would go unchecked', async () => {
+  const w = await world({ answer: (req) => [200, { ...answers[`Bearer ${key}`], areas: [{ area: 'messaging', mcp: 'https://mcp.example.test/mcp/v1/messaging' }] }] });
+  try {
+    assert.equal((await w.run(['setup', '--mcp', '--clients', 'claude'])).status, 0);
+    assert.equal((await doctor(w)).status, 0);
+    const file = join(w.project, '.claude', 'settings.json');
+    const settings = JSON.parse(readFileSync(file, 'utf8'));
+    delete settings.hooks.PreToolUse;
+    writeFileSync(file, JSON.stringify(settings));
+    rmSync(join(w.project, '.mcp.json'));
+    const result = await doctor(w);
+    assert.equal(result.status, 1);
+    assert.match(check(result.out, 'Claude Code').detail, /no server of setup's in \.mcp\.json; the outgoing check before the MCP messaging tools is missing/);
+  } finally { w.done(); }
+});
+
+test('files checked out with Windows line endings are still the ones setup wrote', async () => {
+  const w = await world({ answer });
+  try {
+    assert.equal((await w.run(['setup', '--clients', 'claude,codex'])).status, 0);
+    for (const name of ['.ainoflow/run.mjs', '.codex/rules/ainoflow.rules', '.ainoflow/card.md']) {
+      const path = join(w.project, ...name.split('/'));
+      writeFileSync(path, readFileSync(path, 'utf8').replace(/\n/g, '\r\n'));
+    }
+    const again = JSON.parse((await w.run(['setup'])).stdout);
+    assert.deepEqual(again.updated, []);
+    assert.equal((await doctor(w)).status, 0);
+    assert.equal((await w.run(['remove'])).status, 0);
+    assert.equal(existsSync(join(w.project, '.ainoflow', 'card.md')), false, 'an unfilled card goes, whatever its line endings');
   } finally { w.done(); }
 });

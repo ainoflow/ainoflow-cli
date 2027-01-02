@@ -61,6 +61,7 @@ test('the key goes only to the Ainoflow service, or to a test\'s loopback stand-
   assert.equal(apiBase({ AINOFLOW_API_BASE: 'http://127.0.0.1:8080', AINOFLOW_ALLOW_LOOPBACK: '1' }), 'http://127.0.0.1:8080');
   assert.throws(() => apiBase({ AINOFLOW_API_BASE: 'http://127.0.0.1:8080' }), /together with AINOFLOW_ALLOW_LOOPBACK=1/, 'a loopback base alone is refused');
   assert.throws(() => apiBase({ AINOFLOW_API_BASE: 'http://localhost:8080', AINOFLOW_ALLOW_LOOPBACK: 'yes' }), /AINOFLOW_ALLOW_LOOPBACK=1/);
+  assert.throws(() => apiBase({ AINOFLOW_API_BASE: 'https://example.com', AINOFLOW_ALLOW_LOOPBACK: '1' }), /may name only https:\/\/api\.ainoflow\.io/, 'the flag opens loopback only');
   for (const base of ['https://example.com', 'https://api.ainoflow.io.example.com', 'http://api.ainoflow.io', 'not an address']) {
     assert.throws(() => apiBase({ AINOFLOW_API_BASE: base }), (error) => error instanceof Stop && /AINOFLOW_API_BASE/.test(error.message), base);
   }

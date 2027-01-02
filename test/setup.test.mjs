@@ -252,3 +252,52 @@ test('the outgoing hook blocks a private name from a subfolder, and blocks every
     assert.equal(hook(call('The release is ready')).status, 2, 'no installed command blocks the call');
   } finally { w.done(); }
 });
+
+test('a connection whose key this account lacks keeps the server file setup wrote for it, and its messaging keeps the hooks', async () => {
+  const w = await project();
+  try {
+    w.put('.ainoflow/config.json', { version: 2, connections: [{ name: 'main', areas: ['memory'], sessions: 'all' }, { name: 'chat', label: 'demo-intake', areas: ['messaging'], sessions: 'chat' }], mcp: true, clients: ['claude'] });
+    w.gitIn('add', '.ainoflow/config.json');
+    w.gitIn('commit', '-qm', 'config');
+    const kept = { mcpServers: { 'ainoflow-messaging': { type: 'http', url: mcp('messaging'), headersHelper: `${HELPER} demo-intake` } } };
+    w.put('.ainoflow/chat.mcp.json', kept);
+    const result = await w.setup();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(w.json('.ainoflow', 'chat.mcp.json'), kept, 'another account without that key does not delete it');
+    assert.ok(result.out.kept.some((line) => /chat\.mcp\.json: its connection's key was not read/.test(line)));
+    const hooks = w.json('.claude', 'settings.json').hooks;
+    assert.ok(hooks.Stop && hooks.PreToolUse, 'the connection still has messaging');
+  } finally { w.done(); }
+});
+
+test('remove keeps a config that holds the owner\'s choices, and a broken settings file stops setup before any write', async () => {
+  const w = await project();
+  try {
+    assert.equal((await w.setup()).status, 0);
+    w.put('.ainoflow/config.json', { version: 2, connections: [{ name: 'main', areas: 'all', sessions: 'all' }], policy: { names: 'optional' }, wake: { agents: ['demo/root'] } });
+    const removed = await w.run(['remove']);
+    assert.equal(removed.status, 0, removed.stderr);
+    assert.ok(existsSync(w.at('.ainoflow', 'config.json')));
+    assert.match(JSON.parse(removed.stdout).kept.join('\n'), /config\.json: holds the owner's wake, policy/);
+  } finally { w.done(); }
+  const broken = await project();
+  try {
+    broken.put('.claude/settings.json', '{ not json');
+    const result = await broken.setup();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\.claude\/settings\.json is not valid JSON\. Nothing was changed/);
+    assert.equal(existsSync(broken.at('.ainoflow')), false, 'no config, run.mjs or card was written');
+  } finally { broken.done(); }
+});
+
+test('setup says by what it found the clients, and how to choose them', async () => {
+  const w = await project();
+  try {
+    w.put('AGENTS.md', '# agents\n');
+    const result = await w.setup();
+    assert.deepEqual(result.out.clients, ['codex']);
+    assert.ok(result.out.next.some((line) => /found by AGENTS\.md: codex\. Choose them with --clients claude,codex/.test(line)), JSON.stringify(result.out.next));
+    const chosen = await w.setup('--clients', 'claude,codex');
+    assert.ok(!chosen.out.next.some((line) => /found by/.test(line)), 'a choice in the config needs no guess');
+  } finally { w.done(); }
+});

@@ -83,3 +83,17 @@ test('the clients of a project are those it shows, else both', () => {
     assert.deepEqual(detectClients(f.ws), ['claude', 'codex']);
   } finally { f.done(); }
 });
+
+test('a hook entry that also holds a hook of another keeps it when setup takes its own away', () => {
+  const f = folder();
+  try {
+    const listen = 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" listening || true';
+    f.put('.claude/settings.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo done' }, { type: 'command', command: listen }] }] } }));
+    claudeSettings(f.ws, { allow: [], check: null, listen: true });
+    assert.deepEqual(JSON.parse(f.read('.claude/settings.json')).hooks.Stop, [{ hooks: [{ type: 'command', command: 'echo done' }] }, { hooks: [{ type: 'command', command: listen }] }]);
+    claudeSettings(f.ws, { allow: [], check: null, listen: false });
+    assert.deepEqual(JSON.parse(f.read('.claude/settings.json')).hooks.Stop, [{ hooks: [{ type: 'command', command: 'echo done' }] }]);
+    f.put('.codex/rules/ainoflow.rules', 'prefix_rule(pattern = ["ainoflow", "send"], decision = "allow")\n');
+    assert.equal(messagingAllowed(workspace(f.root)), false, 'a rules file of another does not turn on send');
+  } finally { f.done(); }
+});
