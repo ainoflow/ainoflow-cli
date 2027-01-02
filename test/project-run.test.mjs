@@ -45,7 +45,7 @@ test('the hooks and the headers helper run in the project the file belongs to, f
       assert.equal(result.status, 0, result.stderr);
       assert.equal(JSON.parse(result.stdout).cwd, realpathSync(p.root), args.join(' '));
     }
-    for (const args of [['outgoing', '--check', 'draft.md'], ['outgoing', '--names-none'], ['send', 'Team', '--body-file', 'draft.md']]) {
+    for (const args of [['outgoing', '--check', 'draft.md'], ['outgoing', '--check=draft.md'], ['outgoing', '--names-none'], ['send', 'Team', '--body-file', 'draft.md']]) {
       assert.equal(JSON.parse(p.run(args, { AINOFLOW_CLI: cli }, elsewhere).stdout).cwd, realpathSync(elsewhere), args.join(' '));
     }
     assert.equal(forClient(['status']), false);
