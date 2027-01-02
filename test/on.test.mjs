@@ -48,8 +48,9 @@ import { spawnSync } from 'node:child_process';
 const events = JSON.parse(readFileSync(process.env.AINOFLOW_EVENTS_FILE, 'utf8'));
 appendFileSync(${JSON.stringify(join(w.dir, 'runs.jsonl'))}, JSON.stringify({ events, argv: process.argv.slice(2), file: process.env.AINOFLOW_EVENTS_FILE,
   agent: process.env.AINOFLOW_AGENT, connection: process.env.AINOFLOW_CONNECTION, session: process.env.AINOFLOW_SESSION }) + '\\n');
-const top = Math.max(...events.items.map((item) => item.sequence));
-if (${JSON.stringify(then)} === 'ack') process.exit(spawnSync(process.execPath, [${JSON.stringify(cli)}, 'ack', String(top)], { stdio: 'inherit' }).status);
+const started = events.items.filter((item) => ['now', 'batch'].includes(item.starts));
+const top = Math.max(...(${JSON.stringify(then)} === 'ack-started' ? started : events.items).map((item) => item.sequence));
+if (${JSON.stringify(then)}.startsWith('ack')) process.exit(spawnSync(process.execPath, [${JSON.stringify(cli)}, 'ack', String(top)], { stdio: 'inherit' }).status);
 if (${JSON.stringify(then)} === 'send') process.exit(spawnSync(process.execPath, [${JSON.stringify(cli)}, 'send', ${JSON.stringify(CHANNEL)}, '--body', '-'], { input: 'Thanks', stdio: ['pipe', 'inherit', 'inherit'] }).status);
 `);
   return [process.execPath, file, 'fixed-argument'];
@@ -96,7 +97,8 @@ test('the owner\'s message starts the handler at once with the events in a priva
 
 test('its own messages and END are acknowledged without a run; the rest wait for the batch, addressed ones start at once', async () => {
   const service = messaging({
-    events: [event(1, { from: 'demo/root', fromAgentId: 'agent-1' }), event(2, { body: 'END\nthanks' }), event(3)],
+    // 3 carries the agent's name but another agent's id: not its own.
+    events: [event(1, { from: 'demo/root', fromAgentId: 'agent-1' }), event(2, { body: 'END\nthanks' }), event(3, { from: 'demo/root' })],
     arrive: { 3: [event(4), event(5, { replyTo: 4 }), event(6)], 6: [event(7, { fromOwner: true, from: null })] },
     addressed: [6], mine: [4],
   });
@@ -125,13 +127,33 @@ test('--from narrows who starts it, and in a channel of two every message counts
   } finally { w.done(); }
 });
 
+test('with --from, what others wrote behind the started message does not fail the run, and a full page of it is acknowledged', async () => {
+  const lead = { from: 'lead/root', fromAgentId: 'agent-7' };
+  const service = messaging({ events: [event(1, lead), event(2)], members: 2, arrive: { 1: [event(3, lead)] } });
+  const w = await world({ config: woken, answer: service.answer });
+  try {
+    const result = await w.run(['on', '--from', 'lead/root', '--max-runs', '1', '--', ...handler(w, 'ack-started')], fast);
+    assert.equal(result.status, 2, result.stderr);
+    assert.doesNotMatch(result.stderr, /the run failed/);
+  } finally { w.done(); }
+  const others = Array.from({ length: 50 }, (_, i) => event(i + 1));
+  const full = messaging({ events: others, members: 2, arrive: { 50: [event(51, lead)], 51: [event(52, lead)] } });
+  const f = await world({ config: woken, answer: full.answer });
+  try {
+    const result = await f.run(['on', '--from', 'lead/root', '--max-runs', '1', '--', ...handler(f)], fast);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /50 messages that do not start a run \(--from\) filled the page of waiting messages; they were acknowledged/);
+    assert.deepEqual(runsOf(f)[0].events.items.map((item) => item.sequence), [51]);
+  } finally { f.done(); }
+});
+
 test('with --ack handler a run that leaves its events unacknowledged failed whatever its exit code; with --ack exit on acknowledges', async () => {
   const service = messaging({ events: [event(1, { fromOwner: true, from: null })] });
   const w = await world({ config: woken, answer: service.answer });
   try {
     const result = await w.run(['on', '--', ...handler(w, 'none')], fast);
     assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stderr, /failed 4 times, the last time because 1 of the messages it was given are still unacknowledged\. on stopped; the messages wait/);
+    assert.match(result.stderr, /failed 4 times, the last time because 1 of the messages that started it are still unacknowledged\. on stopped; the messages wait/);
     assert.equal(runsOf(w).length, 4, 'tried again three times');
     assert.equal(service.acked(), 0);
   } finally { w.done(); }
@@ -159,7 +181,7 @@ test('a message of the handler the service refuses with 429 stops on as a loop',
 
 // A stand-in for Herdr Core's hc: get prints the next state of a list (the last one stays), send records the line
 // and acknowledges as the woken terminal would, with only HC_TERMINAL_ID to say it is the listening session.
-function fakeHc(w, states) {
+function fakeHc(w, states, { address = 't7' } = {}) {
   const bin = join(w.dir, 'bin');
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(w.dir, 'states.txt'), states.join('\n'));
@@ -171,7 +193,7 @@ const statesFile = ${JSON.stringify(join(w.dir, 'states.txt'))};
 if (command === 'get') {
   const states = readFileSync(statesFile, 'utf8').split('\\n');
   if (states.length > 1) writeFileSync(statesFile, states.slice(1).join('\\n'));
-  console.log(JSON.stringify({ address: 't7', status: { state: states[0] } }));
+  console.log(JSON.stringify({ ${address ? "address: 't7', " : ''}status: { state: states[0] } }));
 } else if (command === 'send') {
   appendFileSync(${JSON.stringify(join(w.dir, 'typed.txt'))}, terminal + ' ' + text + '\\n');
   const env = { ...process.env, AINOFLOW_SESSION: '', HC_TERMINAL_ID: 't7' };
@@ -200,5 +222,18 @@ test('wake types one line without a body into the Herdr agent once it is idle, a
       assert.doesNotMatch(typed, /message 1/, 'never a body');
       assert.equal(service.acked(), 1, 'the woken terminal acknowledged as the listening session');
       assert.equal(existsSync(join(w.keys, 'demo.agent-1.listener.json')), false, 'the record goes when on ends');
+    } finally { w.done(); }
+  });
+
+test('a terminal hc names no address for is not typed into, since its session could not read or acknowledge',
+  { skip: process.platform === 'win32' && 'the stand-in hc is a shell script' }, async () => {
+    const service = messaging({ events: [event(1, { fromOwner: true, from: null })] });
+    const w = await world({ config: woken, answer: service.answer });
+    try {
+      const bin = fakeHc(w, ['idle'], { address: null });
+      const result = await w.run(['wake', '--agent', 'reviewer'], { ...fast, PATH: [bin, process.env.PATH].join(delimiter) });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /hc named no terminal id for the agent, so its session could not be recorded/);
+      assert.equal(existsSync(join(w.dir, 'typed.txt')), false);
     } finally { w.done(); }
   });

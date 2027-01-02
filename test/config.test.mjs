@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -85,12 +86,17 @@ test('only the session started to listen, or the one the listener recorded or wo
     writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ session: 's-1', agentId: 'agent-1' }));
     assert.equal(listensHere('p', 'agent-1', { CLAUDE_CODE_SESSION_ID: 's-1' }), true);
     assert.equal(listensHere('p', 'agent-1', { CLAUDE_CODE_SESSION_ID: 's-2' }), false);
-    // A Herdr pane or an hc terminal that on --herdr woke, and nothing else.
+    // A Herdr pane or an hc terminal that on --herdr woke, while that on holds the lock, and nothing else.
     writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ terminal: 't7', agentId: 'agent-1' }));
-    assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't7' }), true);
-    assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't8', HERDR_PANE_ID: 't7', CLAUDE_CODE_SESSION_ID: 't7' }), false);
-    writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ pane: 'w1:p2', agentId: 'agent-1' }));
-    assert.equal(listensHere('p', 'agent-1', { HERDR_PANE_ID: 'w1:p2' }), true);
-    assert.equal(listensHere('p', 'agent-1', { HERDR_PANE_ID: '' }), false);
+    assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't7' }), false, 'no listener holds the lock');
+    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)']);
+    writeFileSync(join(keys, 'p.agent-1.watch.lock'), String(holder.pid));
+    try {
+      assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't7' }), true);
+      assert.equal(listensHere('p', 'agent-1', { HC_TERMINAL_ID: 't8', HERDR_PANE_ID: 't7', CLAUDE_CODE_SESSION_ID: 't7' }), false);
+      writeFileSync(join(keys, 'p.agent-1.listener.json'), JSON.stringify({ pane: 'w1:p2', agentId: 'agent-1' }));
+      assert.equal(listensHere('p', 'agent-1', { HERDR_PANE_ID: 'w1:p2' }), true);
+      assert.equal(listensHere('p', 'agent-1', { HERDR_PANE_ID: '' }), false);
+    } finally { holder.kill(); }
   } finally { delete process.env.AINOFLOW_KEY_DIR; rmSync(keys, { recursive: true, force: true }); }
 });

@@ -38,5 +38,9 @@ test('a refusal is marked only beside an events file of on', () => {
     mkdirSync(join(dir, 'missing'));
     assert.equal(refusedBeside(join(dir, 'missing', 'events.json')), null, 'a file that is not there');
     assert.equal(refusedBeside(undefined), null);
+    const nested = join(other, `${EVENTS_DIR}x`);
+    mkdirSync(nested);
+    writeFileSync(join(nested, 'events.json'), '{}');
+    assert.equal(refusedBeside(join(nested, 'events.json')), null, 'a folder of that name outside the temporary folder');
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(other, { recursive: true, force: true }); }
 });
