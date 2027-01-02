@@ -43,7 +43,7 @@ try {
   const files = packed.files.map((file) => file.path).sort();
   const unexpected = files.filter((path) => !/^(bin\/ainoflow\.mjs|lib\/.+|package\.json|README\.md|LICENSE|CHANGELOG\.md)$/.test(path) || /\.test\.|fixture/.test(path));
   assert.deepEqual(unexpected, [], 'the tarball carries only the command, its library and its documents');
-  for (const path of ['bin/ainoflow.mjs', 'lib/cli.mjs', 'lib/project-run.mjs', 'lib/templates/agent-card.md', 'README.md', 'LICENSE']) assert.ok(files.includes(path), `the tarball lacks ${path}`);
+  for (const path of ['bin/ainoflow.mjs', 'lib/cli.mjs', 'lib/setup.mjs', 'lib/templates/agent-card.md', 'README.md', 'LICENSE']) assert.ok(files.includes(path), `the tarball lacks ${path}`);
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies', 'bundleDependencies', 'bundledDependencies']) assert.equal(manifest[field], undefined, `package.json has ${field}`);
   assert.deepEqual(INSTALL_SCRIPTS.filter((name) => manifest.scripts?.[name]), [], 'package.json has no install scripts');

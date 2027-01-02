@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { key, world } from './world.fixture.mjs';
-
-// The command run.mjs starts: this checkout's, as no package is installed where the tests run.
-const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'cli.mjs');
+import { commandOnPath, key, world } from './world.fixture.mjs';
 
 const otherKey = 'akv1.example-other-key';
 const who = (projects) => ({ kid: 'k', agent: { id: 'agent-1', name: 'demo/root' }, projects, areas: [] });
@@ -16,7 +12,11 @@ const answers = {
   [`Bearer ${otherKey}`]: who([{ id: 'm', name: 'Mailbox', level: 'read', isHome: true }, { id: 'p', name: 'Demo', level: 'read' }]),
 };
 const answer = (req) => (answers[req.headers.authorization] ? [200, answers[req.headers.authorization]] : [401, { title: 'The credential does not authenticate.' }]);
-const doctor = async (w, env = { AINOFLOW_CLI: cli }) => { const result = await w.run(['doctor'], env); return { ...result, out: JSON.parse(result.stdout) }; };
+// An ainoflow on the PATH, as the hooks and MCP headers call it: this checkout's, since no package is installed here.
+const doctor = async (w, env = { PATH: [commandOnPath(w.dir), process.env.PATH ?? process.env.Path].join(delimiter) }) => {
+  const result = await w.run(['doctor'], env);
+  return { ...result, out: JSON.parse(result.stdout) };
+};
 const check = (out, name) => out.checks.find((entry) => entry.check === name);
 
 test('a project set up and connected passes every check, and doctor changes nothing', async () => {
@@ -32,7 +32,7 @@ test('a project set up and connected passes every check, and doctor changes noth
     assert.equal(w.seen.filter((request) => request.method !== 'GET').length, before, 'nothing but GET');
     assert.doesNotMatch(result.stdout + result.stderr, /example-secret|akv1/);
     // Without an installed command run.mjs starts nothing, and the hooks do nothing.
-    const none = await doctor(w, { AINOFLOW_CLI: join(w.dir, 'nowhere.mjs'), PATH: '' });
+    const none = await doctor(w, { PATH: join(w.dir, 'empty'), Path: join(w.dir, 'empty') });
     assert.equal(none.status, 1);
     assert.match(check(none.out, 'installed command').next, /npm install -g @ainoflow\/cli/);
   } finally { w.done(); }
@@ -45,8 +45,10 @@ test('doctor names what is missing and the step that fixes it, and fails', async
     assert.equal(result.status, 1);
     assert.equal(check(result.out, 'private names').ok, false);
     assert.match(check(result.out, 'private names').next, /names-none/);
-    assert.equal(check(result.out, 'run.mjs').ok, false);
-    assert.match(check(result.out, 'run.mjs').next, /ainoflow setup/);
+    assert.equal(check(result.out, 'Claude Code').ok, false);
+    assert.match(check(result.out, 'Claude Code').next, /ainoflow setup/);
+    writeFileSync(join(w.project, '.ainoflow', 'run.mjs'), '#!/usr/bin/env node\n// ainoflow-connect-project: written by `ainoflow setup`, which replaces it.\n');
+    assert.match(check((await doctor(w)).out, 'run.mjs').next, /takes it away/);
     rmSync(join(w.keys, 'demo.env'));
     const nokey = await doctor(w);
     assert.match(check(nokey.out, 'connection "main"').detail, /holds no key for "demo"/);
@@ -111,7 +113,7 @@ test('files checked out with Windows line endings are still the ones setup wrote
   const w = await world({ answer });
   try {
     assert.equal((await w.run(['setup', '--clients', 'claude,codex'])).status, 0);
-    for (const name of ['.ainoflow/run.mjs', '.codex/rules/ainoflow.rules', '.ainoflow/card.md']) {
+    for (const name of ['.codex/rules/ainoflow.rules', '.ainoflow/card.md']) {
       const path = join(w.project, ...name.split('/'));
       writeFileSync(path, readFileSync(path, 'utf8').replace(/\n/g, '\r\n'));
     }

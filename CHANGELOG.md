@@ -36,8 +36,8 @@ Every change a user of the command would notice adds a line under `## [Unrelease
   project.
 - `connect --name <agent>` with the label's key registers that agent first when the key has none of that name;
   the name must start with the project's label, `<label>/`.
-- `.ainoflow/run.mjs` runs the hooks and the MCP headers helper in its project's root, wherever the client starts
-  them.
+- The settings setup writes call the installed `ainoflow` itself, and setup takes away the `.ainoflow/run.mjs` an
+  earlier version wrote, rewriting its hooks and MCP headers.
 - `api` refuses the routes of the agent's queue: it moves only through `read` and `ack`.
 - `api` takes a path without its leading `/` (`api/v1/...`), which Git Bash on Windows leaves alone.
 - A session that no connection serves exits 4, not 1: it is not this session's to do.

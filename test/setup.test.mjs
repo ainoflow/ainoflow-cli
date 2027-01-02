@@ -3,13 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { key, world } from './world.fixture.mjs';
+import { commandOnPath, key, world } from './world.fixture.mjs';
 
-const lib = join(dirname(fileURLToPath(import.meta.url)), '..', 'lib');
 const mcp = (area) => `https://mcp.example.test/mcp/v1/${area}`;
 const AREAS = ['messaging', 'memory', 'storage', 'files', 'inbox'].map((area) => ({ area, mcp: mcp(area) }));
-const HELPER = 'node .ainoflow/run.mjs headers';
+const HELPER = 'ainoflow headers';
+const OLD_HELPER = 'node .ainoflow/run.mjs headers';
 const READ_RULES = ['Bash(ainoflow status)', 'Bash(ainoflow whoami)', 'Bash(ainoflow channels)', 'Bash(ainoflow directory:*)', 'Bash(ainoflow history:*)', 'Bash(ainoflow doctor)', 'Bash(ainoflow watch:*)', 'Bash(ainoflow outgoing --check:*)'];
 const mailKey = 'akv1.example-mail-key';
 
@@ -38,17 +37,17 @@ async function project({ level = 'write', mailProjects = [{ id: 'm', name: 'Mail
   return { ...w, gitIn, at, read, json, put, setup, mailbox };
 }
 
-test('a fresh project gets config format 2, run.mjs, the card, allow rules and the listening check, says what it did, and no key', async () => {
+test('a fresh project gets config format 2, the card, allow rules and the listening check, says what it did, and no key', async () => {
   const w = await project();
   try {
     const result = await w.setup();
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(w.json('.ainoflow', 'config.json'), { version: 2, connections: [{ name: 'main', areas: 'all', sessions: 'all' }] });
-    assert.match(w.read('.ainoflow', 'run.mjs'), /ainoflow-connect-project: written by/);
+    assert.equal(existsSync(w.at('.ainoflow', 'run.mjs')), false, 'the settings call ainoflow itself');
     assert.match(w.read('.ainoflow', 'card.md'), /# Agent card of demo/);
     const settings = w.json('.claude', 'settings.json');
     assert.deepEqual(settings.permissions.allow, READ_RULES);
-    assert.deepEqual(settings.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" listening || true' }] }] }, 'no outgoing check without MCP');
+    assert.deepEqual(settings.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'ainoflow listening || true' }] }] }, 'no outgoing check without MCP');
     assert.equal(existsSync(w.at('.mcp.json')), false);
     const rules = w.read('.codex', 'rules', 'ainoflow.rules');
     assert.match(rules, /prefix_rule\(pattern = \["ainoflow", \["status", "whoami", "channels", "directory", "history", "doctor", "watch"\]\], decision = "allow"\)/);
@@ -77,7 +76,7 @@ test('--mcp writes the servers of the connection every session uses and the outg
     const on = await w.setup('--mcp', '--clients', 'claude');
     assert.equal(on.status, 0, on.stderr);
     assert.deepEqual(w.json('.mcp.json').mcpServers, Object.fromEntries(['messaging', 'memory', 'storage', 'files'].map((area) => [`ainoflow-${area}`, { type: 'http', url: mcp(area), headersHelper: HELPER }])), 'no inbox: "all" leaves mail out');
-    assert.deepEqual(w.json('.claude', 'settings.json').hooks.PreToolUse, [{ matcher: 'mcp__ainoflow-messaging__messaging_(send|create_channel)', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2' }] }]);
+    assert.deepEqual(w.json('.claude', 'settings.json').hooks.PreToolUse, [{ matcher: 'mcp__ainoflow-messaging__messaging_(send|create_channel)', hooks: [{ type: 'command', command: 'ainoflow outgoing || exit 2' }] }]);
     assert.equal(existsSync(w.at('.codex', 'rules', 'ainoflow.rules')), false, 'Codex was not chosen');
     assert.equal(w.json('.ainoflow', 'config.json').mcp, true);
     const off = await w.setup('--no-mcp');
@@ -134,8 +133,10 @@ test('a file of the first version moves to format 2 without widening access, and
   const w = await project();
   try {
     w.put('.ainoflow/config.json', { label: 'demo', features: ['chat'], servers: 'opt-in' });
-    w.put('.ainoflow/mcp.json', { mcpServers: { 'ainoflow-messaging': { type: 'http', url: mcp('messaging'), headersHelper: HELPER } } });
-    w.put('.codex/config.toml', `model = "o4"\n\n[mcp_servers.ainoflow-messaging]\nurl = "${mcp('messaging')}"\nhttp_headers_helper = "${HELPER}"\n`);
+    w.put('.ainoflow/mcp.json', { mcpServers: { 'ainoflow-messaging': { type: 'http', url: mcp('messaging'), headersHelper: OLD_HELPER } } });
+    w.put('.codex/config.toml', `model = "o4"\n\n[mcp_servers.ainoflow-messaging]\nurl = "${mcp('messaging')}"\nhttp_headers_helper = "${OLD_HELPER}"\n`);
+    w.put('.ainoflow/run.mjs', '#!/usr/bin/env node\n// ainoflow-connect-project: written by `ainoflow setup`, which replaces it. Keep it under Git.\n');
+    w.put('.claude/settings.json', { hooks: { PreToolUse: [{ matcher: 'mcp__ainoflow-messaging__messaging_(send|create_channel)', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" outgoing || exit 2' }] }], Stop: [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" listening || true' }] }] } });
     const result = await w.setup('--clients', 'claude,codex');
     assert.equal(result.status, 0, result.stderr);
     const config = w.json('.ainoflow', 'config.json');
@@ -143,8 +144,11 @@ test('a file of the first version moves to format 2 without widening access, and
     assert.deepEqual(config.connections, [{ name: 'chat', label: 'demo', areas: ['messaging'], sessions: 'chat' }], 'no connection for every session');
     assert.equal(config.mcp, true);
     assert.equal(existsSync(w.at('.ainoflow', 'mcp.json')), false);
-    assert.deepEqual(Object.keys(w.json('.ainoflow', 'chat.mcp.json').mcpServers), ['ainoflow-messaging']);
+    assert.deepEqual(w.json('.ainoflow', 'chat.mcp.json').mcpServers, { 'ainoflow-messaging': { type: 'http', url: mcp('messaging'), headersHelper: HELPER } });
     assert.equal(existsSync(w.at('.mcp.json')), false);
+    assert.equal(existsSync(w.at('.ainoflow', 'run.mjs')), false, 'the earlier setup\'s launcher goes');
+    const hooks = w.json('.claude', 'settings.json').hooks;
+    assert.deepEqual([hooks.PreToolUse.map((entry) => entry.hooks[0].command), hooks.Stop.map((entry) => entry.hooks[0].command)], [['ainoflow outgoing || exit 2'], ['ainoflow listening || true']], 'its hooks are rewritten, not doubled');
     assert.equal(w.read('.codex', 'config.toml'), 'model = "o4"\n', 'what setup wrote goes, the rest stays');
     assert.ok(result.out.updated.includes('.ainoflow/config.json (moved to format 2)'));
   } finally { w.done(); }
@@ -166,7 +170,7 @@ test('what setup did not write stays: other rules, hooks, servers, a server at t
     assert.deepEqual(servers.tool, { type: 'stdio', command: 'tool' });
     assert.ok(servers.mine && !servers['ainoflow-memory'], 'a server at the same address is kept under its name');
     assert.equal(w.read('.ainoflow', 'run.mjs'), '// my own runner\n');
-    assert.ok(result.out.notes.some((note) => /run\.mjs is not the one setup writes/.test(note)));
+    assert.ok(result.out.notes.some((note) => /run\.mjs was not written by setup/.test(note)));
 
     const removed = await w.run(['remove']);
     assert.equal(removed.status, 0, removed.stderr);
@@ -186,7 +190,7 @@ test('remove takes away all of a setup and keeps a card the owner filled', async
     writeFileSync(w.at('.ainoflow', 'card.md'), '# Agent card of demo\n\nResponsible for the shop.\n');
     const removed = await w.run(['remove']);
     assert.equal(removed.status, 0, removed.stderr);
-    for (const file of ['.ainoflow/config.json', '.ainoflow/run.mjs', '.mcp.json', '.claude/settings.json', '.codex/rules/ainoflow.rules']) assert.equal(existsSync(w.at(file)), false, file);
+    for (const file of ['.ainoflow/config.json', '.mcp.json', '.claude/settings.json', '.codex/rules/ainoflow.rules']) assert.equal(existsSync(w.at(file)), false, file);
     assert.ok(existsSync(w.at('.ainoflow', 'card.md')));
     assert.match(JSON.parse(removed.stdout).kept.join('\n'), /card\.md: filled in with the owner/);
   } finally { w.done(); }
@@ -240,15 +244,15 @@ test('the outgoing hook blocks a private name from a subfolder, and blocks every
     mkdirSync(w.at('src', 'deep'), { recursive: true });
     const command = w.json('.claude', 'settings.json').hooks.PreToolUse[0].hooks[0].command;
     const call = (body) => JSON.stringify({ tool_name: 'mcp__ainoflow-messaging__messaging_send', tool_input: { body } });
-    let cli = join(lib, 'cli.mjs');
-    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync(bash, ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: w.at(), AINOFLOW_KEY_DIR: w.keys, AINOFLOW_CLI: cli, PATH: [dirname(process.execPath), dirname(bash)].join(delimiter) } });
+    let bin = commandOnPath(w.dir);
+    const hook = (input, cwd = w.at('src', 'deep')) => spawnSync(bash, ['-c', command], { cwd, input, encoding: 'utf8', env: { ...process.env, AINOFLOW_KEY_DIR: w.keys, PATH: [bin, dirname(process.execPath), dirname(bash)].join(delimiter) } });
     const denied = hook(call('North Star Bakery wants a quote'));
     assert.equal(denied.status, 0, denied.stderr);
     assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
     const clean = hook(call('The release is ready'));
     assert.equal(clean.status, 0, clean.stderr);
     assert.equal(clean.stdout, '');
-    cli = '';
+    bin = join(w.dir, 'empty');
     assert.equal(hook(call('The release is ready')).status, 2, 'no installed command blocks the call');
   } finally { w.done(); }
 });

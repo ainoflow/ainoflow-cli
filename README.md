@@ -119,12 +119,15 @@ only what it wrote itself:
 | What | Where |
 | --- | --- |
 | The connections, clients and `mcp` (configuration format 2; a first-version file is moved without widening access) | `.ainoflow/config.json` |
-| One fixed command for hooks and MCP headers, and the agent card to fill with the owner | `.ainoflow/run.mjs`, `.ainoflow/card.md` |
+| The agent card, to fill with the owner | `.ainoflow/card.md` |
 | Claude Code: allow rules for the commands that read and change nothing, the listening check at the end of a turn, and with `--mcp` the outgoing check before its messaging tools | `.claude/settings.json` |
 | Claude Code with `--mcp`: the servers of the connection every session uses, and of each connection of named sessions | `.mcp.json`, `.ainoflow/<connection>.mcp.json` |
 | Codex: the same allow rules, read once the project is trusted; no MCP settings | `.codex/rules/ainoflow.rules` |
 
-`--allow messaging` also allows `send` and `ack`, which check themselves. `ainoflow connection add <name> --label
+Every hook and MCP header calls the installed `ainoflow` itself (`ainoflow listening || true`, `ainoflow outgoing
+|| exit 2`, `headersHelper: ainoflow headers`), so nothing in a project needs updating when the command does; the
+`.ainoflow/run.mjs` an earlier setup wrote is taken away. `--allow messaging` also allows `send` and `ack`, which check
+themselves. `ainoflow connection add <name> --label
 <label> --areas <list> [--sessions <name>] [--untrusted]`, `connection remove <name>` and `connection list` change the
 connections, so nobody edits the file by hand; a label first named there becomes one of the project's once committed.
 `ainoflow doctor` checks all of it and changes nothing; `ainoflow remove` takes away only what setup wrote and leaves the

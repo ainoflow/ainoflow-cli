@@ -67,7 +67,7 @@ test('Codex: the rules file of setup is written, updated and removed, another is
     codexRules(f.ws, READ_COMMANDS);
     assert.equal(f.read('.codex/rules/ainoflow.rules'), 'prefix_rule(pattern = ["ainoflow"], decision = "allow")\n');
     assert.ok(f.ws.report.notes.some((note) => /not the one setup writes/.test(note)));
-    f.put('.codex/config.toml', `[mcp_servers.ainoflow-files]\nurl = "https://f"\nhttp_headers_helper = "${HELPER}"\n`);
+    f.put('.codex/config.toml', '[mcp_servers.ainoflow-files]\nurl = "https://f"\nhttp_headers_helper = "node .ainoflow/run.mjs headers"\n');
     codexOldServers(f.ws);
     assert.equal(existsSync(join(f.root, '.codex/config.toml')), false, 'a file left empty goes');
   } finally { f.done(); }
@@ -87,7 +87,7 @@ test('the clients of a project are those it shows, else both', () => {
 test('a hook entry that also holds a hook of another keeps it when setup takes its own away', () => {
   const f = folder();
   try {
-    const listen = 'node "$CLAUDE_PROJECT_DIR/.ainoflow/run.mjs" listening || true';
+    const listen = 'ainoflow listening || true';
     f.put('.claude/settings.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo done' }, { type: 'command', command: listen }] }] } }));
     claudeSettings(f.ws, { allow: [], check: null, listen: true });
     assert.deepEqual(JSON.parse(f.read('.claude/settings.json')).hooks.Stop, [{ hooks: [{ type: 'command', command: 'echo done' }] }, { hooks: [{ type: 'command', command: listen }] }]);
@@ -95,5 +95,14 @@ test('a hook entry that also holds a hook of another keeps it when setup takes i
     assert.deepEqual(JSON.parse(f.read('.claude/settings.json')).hooks.Stop, [{ hooks: [{ type: 'command', command: 'echo done' }] }]);
     f.put('.codex/rules/ainoflow.rules', 'prefix_rule(pattern = ["ainoflow", "send"], decision = "allow")\n');
     assert.equal(messagingAllowed(workspace(f.root)), false, 'a rules file of another does not turn on send');
+  } finally { f.done(); }
+});
+
+test('a settings file keeps its own indentation', () => {
+  const f = folder();
+  try {
+    f.put('.claude/settings.json', '{\n\t"model": "x"\n}\n');
+    claudeSettings(f.ws, { allow: ['whoami'], check: null, listen: false });
+    assert.match(f.read('.claude/settings.json'), /^\{\n\t"model": "x",\n\t"permissions": \{\n\t\t"allow"/);
   } finally { f.done(); }
 });

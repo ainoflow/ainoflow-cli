@@ -1,7 +1,7 @@
 // Test fixture, no product code: a project with its settings, the account's key folder, a stand-in service that
 // answers what a test sets, and a runner of the command line in that project.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -17,6 +17,18 @@ export function projectFolder(parent, label = 'demo') {
   mkdirSync(join(dir, '.ainoflow'), { recursive: true });
   writeFileSync(join(dir, '.ainoflow', 'config.json'), JSON.stringify({ version: 2, label }));
   return dir;
+}
+
+// A folder below parent holding an ainoflow command that runs this checkout, as npm installs one: a shell script for
+// Linux, macOS and Git Bash, and a .cmd for Windows. A hook or doctor finds it on a PATH that names the folder.
+export function commandOnPath(parent) {
+  const bin = join(parent, 'bin');
+  const cli = join(here, '..', 'lib', 'cli.mjs');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'ainoflow'), `#!/bin/sh\nexec "${process.execPath.replaceAll('\\', '/')}" "${cli.replaceAll('\\', '/')}" "$@"\n`);
+  chmodSync(join(bin, 'ainoflow'), 0o755);
+  writeFileSync(join(bin, 'ainoflow.cmd'), `@"${process.execPath}" "${cli}" %*\r\n`);
+  return bin;
 }
 
 export async function world({ config = { version: 2, label: 'demo' }, names = '# none\n', answer } = {}) {
